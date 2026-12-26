@@ -112,9 +112,107 @@ try {
     );
   }
   console.log("Desktop navigation and viewport checks passed");
+  const form = page.getByRole("dialog");
+  await nav("Work Schedules");
+  assert.equal(await page.locator(".teamSlot").count(), 3);
+  await shot("staff-calendar");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(250);
+  assert.ok(
+    await page.evaluate(() => document.body.scrollWidth <= innerWidth + 1),
+    "Mobile calendar overflow",
+  );
+  await shot("staff-phone");
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await btn("Next month").click();
+  const nextDay = page.locator(".monthGrid button").nth(15);
+  await nextDay.click();
+  await btn("Assign team").click();
+  const chooseName = async (label, name) =>
+    form
+      .getByRole("combobox", { name: label, exact: true })
+      .selectOption({ label: name });
+  await chooseName("Staff member 1", "Ana Cruz");
+  assert.equal(
+    await form
+      .getByLabel("Staff member 2")
+      .locator("option")
+      .filter({ hasText: "Ana Cruz" })
+      .count(),
+    0,
+  );
+  await chooseName("Staff member 2", "Luis Diaz");
+  await btn("Add trainee").click();
+  await chooseName("Trainee", "Nina Lim · Trainee");
+  await chooseName("Trainer on duty", "Luis Diaz");
+  await shot("staff-edit");
+  await btn("Save schedule").click();
+  await form.waitFor({ state: "detached" });
+  await page.locator(".teamSlot").filter({ hasText: "Nina Lim" }).waitFor();
+  await page
+    .locator(".teamSlot")
+    .filter({ hasText: "Luis Diaz" })
+    .filter({ hasText: "All-around staff" })
+    .getByRole("button", { name: "Record absence" })
+    .click();
+  await form.getByLabel("Reason").fill("Approved leave");
+  await form.getByRole("button", { name: "Save" }).click();
+  await page
+    .getByText(/Reassign the trainee/)
+    .first()
+    .waitFor();
+  await form.getByRole("button", { name: "Cancel" }).click();
+  await btn("Edit team").click();
+  await chooseName("Trainer on duty", "Ana Cruz");
+  await form.getByLabel("Reason or notes").fill("Change trainer");
+  await btn("Save schedule").click();
+  await form.waitFor({ state: "detached" });
+  await page
+    .locator(".teamSlot")
+    .filter({ hasText: "Luis Diaz" })
+    .getByRole("button", { name: "Record absence" })
+    .click();
+  await form.getByLabel("Reason").fill("Approved leave");
+  await form.getByRole("button", { name: "Save" }).click();
+  await form.waitFor({ state: "detached" });
+  await btn("Edit team").click();
+  await chooseName("Staff member 2", "Rina Ramos");
+  await form.getByLabel("Reason or notes").fill("Cover for Luis");
+  await btn("Save schedule").click();
+  await form.waitFor({ state: "detached" });
+  await btn("History").click();
+  await page.getByText("Cover for Luis", { exact: true }).last().waitFor();
+  await btn("Absences").click();
+  await page.getByText("Approved leave", { exact: true }).first().waitFor();
+  await btn("Today").click();
+  await nav("Employees");
+  await btn("Review training").click();
+  await form.getByLabel("Progress (%)").fill("45");
+  await form.getByLabel("Evaluation").fill("Good prep technique");
+  await btn("Save").click();
+  await form.waitFor({ state: "detached" });
+  await page.getByText(/45% · Ana Cruz/).waitFor();
+  await btn("Switch demo role").click();
+  await btn("Nina Lim Trainee").click();
+  await page
+    .getByRole("heading", { name: "Attendance", exact: true })
+    .waitFor();
+  assert.equal(await page.locator("nav").getByText("Point of Sale").count(), 0);
+  await btn("Time in").click();
+  await btn("Time out").click();
+  await form.getByRole("button", { name: "Save" }).click();
+  await form.waitFor({ state: "detached" });
+  assert.ok(await btn("Time in").isDisabled());
+  await nav("Work Schedules");
+  assert.equal(await btn("Edit team").count(), 0);
+  await btn("Switch demo role").click();
+  await btn("Maria Santos Owner").click();
+  await page.getByText("Sales overview", { exact: true }).waitFor();
+  console.log(
+    "Calendar, two-person selection, absence, substitution, trainer, review, restricted attendance passed",
+  );
   await nav("Products");
   await btn("Add product").click();
-  const form = page.getByRole("dialog");
   await form.getByLabel("Product name").fill("Test noodles");
   await form.getByLabel("Product code").fill("AUTOMATED");
   await form.getByLabel("Category").selectOption({ label: "Fried Noodles" });
@@ -129,10 +227,12 @@ try {
   await page.locator(".modal").waitFor({ state: "detached" });
   await page.getByText("Test noodles", { exact: true }).waitFor();
   await btn("Account").click();
-  await btn("Cashier").click();
-  await page.getByRole("heading", { name: "Point of Sale" }).waitFor();
+  await btn("Ana Cruz Staff").click();
+  await page.getByRole("heading", { name: "Daily Operations" }).waitFor();
+  await nav("Point of Sale");
   await page.goto("http://127.0.0.1:5407/#Settings");
   assert.equal(await page.locator("nav").getByText("Settings").count(), 0);
+  await nav("Point of Sale");
   await page.getByText("Test noodles", { exact: true }).first().click();
   await btn("Delivery").click();
   await customer.fill("Jojo Santos");
@@ -257,8 +357,9 @@ try {
   await shot("gcash-saved");
   await form.getByRole("button", { name: "Close", exact: true }).click();
   await btn("Switch demo role").click();
-  await btn("Kitchen").click();
-  await page.getByRole("heading", { name: "Kitchen Display" }).waitFor();
+  await btn("Leo Tan Staff").click();
+  await page.getByRole("heading", { name: "Daily Operations" }).waitFor();
+  await nav("Kitchen Display");
   const ticket = page.locator(".ticket").filter({ hasText: "Test noodles" });
   await ticket.getByText("No chili").waitFor();
   assert.match(await ticket.innerText(), /Dine-in/);
@@ -274,7 +375,7 @@ try {
   await btn("Completed").click();
   await ticket.waitFor();
   await btn("Switch demo role").click();
-  await btn("Manager").click();
+  await btn("Marco Reyes Manager").click();
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
   await nav("Inventory");
   await page.getByRole("searchbox").fill("Fresh Noodles");
@@ -292,7 +393,8 @@ try {
     }
   }
   await btn("Switch demo role").click();
-  await btn("Cashier").click();
+  await btn("Ana Cruz Staff").click();
+  await page.getByRole("heading", { name: "Daily Operations" }).waitFor();
   await nav("Cashier Shifts");
   const expected = await page
     .locator(".totals>div")
@@ -307,7 +409,7 @@ try {
   await btn("Confirm closing").click();
   await btn("Open shift").waitFor();
   await btn("Switch demo role").click();
-  await btn("Owner").click();
+  await btn("Maria Santos Owner").click();
   await nav("Daily Sales Closing");
   for (const step of ["Start review", "Reconcile", "Finalize closing"]) {
     await btn(step).click();

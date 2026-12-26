@@ -17,7 +17,7 @@ update nh.settings set data=data||'{"max_discount":10}';
 
 do $$
 declare
-  cashier uuid := (select id from nh.staff where role='Cashier');
+  cashier uuid := (select id from nh.staff where email='cashier@demo.local');
   opened timestamptz; day_start timestamptz; ts timestamptz;
   sid uuid; tid uuid; pid uuid; line_id uuid; exp uuid;
   n int; q int; code_ text; p nh.menu%rowtype;

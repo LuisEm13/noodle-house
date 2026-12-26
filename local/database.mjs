@@ -28,6 +28,11 @@ export async function setup(snapshot) {
           read("supabase/migrations/20261226000600_gcash_proof.sql"),
         );
       });
+    if (!(await db.query("select to_regclass('nh.rosters') as n")).rows[0].n)
+      await db.transaction(async (tx) => {
+        await tx.exec(read("supabase/migrations/20261226000700_staffing.sql"));
+        await tx.exec(read("local/roster.sql"));
+      });
     return db;
   }
   const migrations = readdirSync("supabase/migrations")

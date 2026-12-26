@@ -37,6 +37,9 @@ If CLI installation fails on Windows, apply each migration in order in the dedic
 | 0400 commands | Authorized transactional write RPC, replay handling and daily closing |
 | 0500 storage | Image and document buckets, Storage policies and the owner check for invitations |
 | 0600 gcash_proof | Private GCash photos, access policies and validation for new payments |
+| 0700 staffing | All-around staff access, two-person schedules, availability, training, duties and linked punches |
+
+For an existing database through 0600, back it up and apply only 0700. It converts the former Cashier and Kitchen accounts to Staff, preserves historical shifts and links existing punches by Manila date. Review active accounts and their existing assignments before opening. Make future rosters in Work Schedules. Only the local and browser demos load `local/roster.sql`.
 
 Keep schema `nh` outside the Data API exposed schemas. Private tables have RLS and no direct client grants. The app uses only public RPC entry points. The public Realtime signal exposes a version counter. Confirm `public.nh_updates` appears in the Supabase Realtime publication. It contains no ticket data. A change triggers a fresh role-filtered read. The app also refreshes periodically.
 
@@ -78,12 +81,12 @@ Select a commercial-use eligible team. Set up a separate authenticated deploymen
 
 ## 5. Live acceptance checks before opening
 
-- Test invite acceptance, password reset and deactivation with individual Owner, Manager, Cashier and Kitchen accounts. Verify restricted RPCs fail even when called directly.
+- Test invite acceptance, password reset and deactivation with individual Owner, Manager, Staff and Trainee accounts. Verify restricted RPCs fail even when called directly.
 - Upload a menu photo and a private invoice. Verify that a cashier cannot access the invoice. Confirm the employee invitation endpoint rejects requests without owner credentials.
 - Use two terminals for the final portion of a recipe. Confirm only one order succeeds and the other reports insufficient stock. Check the movement history.
-- Test real Realtime delivery between separate POS and kitchen devices. Verify kitchen staff cannot retrieve payment details, costs or delivery contact data.
+- Test real Realtime delivery between separate POS and kitchen devices. Verify the kitchen display omits payment information, pricing and delivery contacts. Confirm off-duty employees and trainees cannot operate the POS or change orders.
 - Verify manual wallet references against the merchant account. Repeat a reference and confirm rejection. Check both 58 mm and 80 mm paper on the physical printers.
-- On the actual cashier device over HTTPS, use a test confirmation to check camera access, retake and the fallback when permission is denied. Check that GCash requires a photo even on a split payment. Reopen it under Transactions and verify that another cashier and kitchen staff cannot retrieve it.
+- On the actual cashier device over HTTPS, use a test confirmation to check camera access, retake and the fallback when permission is denied. Check that GCash requires a photo even on a split payment. Reopen it under Transactions and verify that another staff member and trainees cannot retrieve it.
 - Reconcile the drawer with cash, non-cash, discount, unpaid order, refund, purchase and waste examples. Confirm the snapshot and exports remain correct after reloading.
 - Load test with representative transaction and audit volumes. Test a recovery drill before relying on this system for live business.
 

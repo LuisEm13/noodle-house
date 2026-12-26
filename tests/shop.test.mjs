@@ -7,7 +7,9 @@ test("Noodle House operating day", async (t) => {
   const db = await setup();
   t.after(() => db.close());
   const [o, m, c, k] = await Promise.all(
-    ["Owner", "Manager", "Cashier", "Kitchen"].map((r) => user(db, r)),
+    ["Owner", "Manager", "cashier@demo.local", "kitchen@demo.local"].map((r) =>
+      user(db, r),
+    ),
   );
   const run = (op, p = {}, actor = o, key) =>
     call(db, actor, { op, ...p }, null, null, key);
@@ -43,7 +45,7 @@ test("Noodle House operating day", async (t) => {
       id: k,
       email: "kitchen@demo.local",
       name: "Leo",
-      role: "Kitchen",
+      role: "Staff",
       active: false,
     });
     await denied(view(k));
@@ -51,9 +53,16 @@ test("Noodle House operating day", async (t) => {
       id: k,
       email: "kitchen@demo.local",
       name: "Leo",
-      role: "Kitchen",
+      role: "Staff",
       active: true,
     });
+  });
+  await run("roster", {
+    date,
+    kind: "Regular",
+    start: "08:00",
+    end: "17:00",
+    staff: [c, k],
   });
   await db.exec(read("supabase/sample-menu.sql"));
   await t.test("B • menu cost and recipe", async () => {
@@ -130,7 +139,7 @@ test("Noodle House operating day", async (t) => {
       assert.equal(await proofFile(db, c, { path: proof }), photo);
       assert.equal(await proofFile(db, m, { path: proof }), photo);
       await denied(proofFile(db, k, { path: proof }));
-      await denied(proofFile(db, k, { photo }));
+      await denied(proofFile(db, await user(db, "Trainee"), { photo }));
       await denied(proofFile(db, c, { path: foreign }));
       await denied(proofFile(db, c, { photo: "bad-data" }));
       for (const path of [undefined, "", randomUUID() + ".jpg", foreign]) {
@@ -177,7 +186,9 @@ test("Noodle House operating day", async (t) => {
     },
   );
   await t.test("E • kitchen flow and confidential fields", async () => {
-    const card = (await view(k)).orders[0];
+    const card = (
+      await call(db, k, null, date, date, undefined, "Kitchen Display")
+    ).orders[0];
     assert.equal(card.lines[0].price, undefined);
     assert.equal(card.lines[0].note, "No chili");
     assert.equal(card.total, undefined);

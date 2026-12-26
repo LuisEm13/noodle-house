@@ -91,7 +91,7 @@ export function Payment({
           // Reuse the original path for a retry after an interrupted checkout.
           const path =
             uploads.current.get(photo) ??
-            (await uploadProof(db.me.role, photo));
+            (await uploadProof(db.me.id, photo));
           uploads.current.set(photo, path);
           payment.proof = path;
         }

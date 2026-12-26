@@ -8,6 +8,7 @@ export type Data = {
   summary: Row;
   previous: Row;
   closing: Row;
+  demoPeople?: Row[];
 } & Record<
   | "daily"
   | "categories"
@@ -25,6 +26,11 @@ export type Data = {
   | "movements"
   | "attendance"
   | "schedule"
+  | "rosters"
+  | "duties"
+  | "training"
+  | "unavailable"
+  | "rosterHistory"
   | "shifts"
   | "closings"
   | "audit",
@@ -36,7 +42,7 @@ const key = hostedDemo ? "" : import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 export const demo = hostedDemo || (import.meta.env.DEV && !url && !key);
 export const invited = location.hash.includes("type=invite");
 export const sb = url && key ? createClient(url, key) : null;
-export const roles = ["Owner", "Manager", "Cashier", "Kitchen"];
+export const roles = ["Staff", "Trainee", "Manager", "Owner"];
 export const methods = ["Cash", "GCash", "Maya", "Bank"];
 export const units = ["g", "kg", "ml", "L", "pcs", "packs", "boxes", "bottles"];
 export const money = (n = 0) =>
@@ -127,6 +133,8 @@ export type AppState = {
   busy: boolean;
   run: (command: Row, success?: string) => Promise<string>;
   page: string;
+  scheduleDate: string;
+  selectDate: (value: string) => void;
   refresh: () => Promise<void>;
   logout: () => void;
 };
@@ -186,6 +194,11 @@ export async function load(
     "shifts",
     "attendance",
     "schedule",
+    "rosters",
+    "duties",
+    "training",
+    "unavailable",
+    "rosterHistory",
     "audit",
     "closings",
     "waste",

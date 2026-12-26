@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TodayTeam } from "./Staffing";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -142,6 +143,7 @@ export default function Dashboard() {
   );
   return (
     <>
+      <TodayTeam />
       <div className="stats">
         {cards.map(([title, key, Icon, color]) => {
           const delta = p[key]

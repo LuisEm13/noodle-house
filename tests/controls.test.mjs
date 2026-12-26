@@ -6,8 +6,8 @@ test("Additional controls, reporting, and private Storage policy checks", async 
   t.after(() => db.close());
   const owner = await user(db, "Owner"),
     mgr = await user(db, "Manager"),
-    kitchen = await user(db, "Kitchen"),
-    cashier = await user(db, "Cashier");
+    kitchen = await user(db, "kitchen@demo.local"),
+    cashier = await user(db, "cashier@demo.local");
   const run = (op, p = {}, u = owner) => call(db, u, { op, ...p });
   const view = (id = owner) => call(db, id);
   const date = (await db.query("select nh.day()::text d")).rows[0].d;
@@ -38,39 +38,48 @@ test("Additional controls, reporting, and private Storage policy checks", async 
     1,
   );
   await run(
-    "schedule",
+    "roster",
     {
-      actor: cashier,
-      starts: date + "T08:00+08:00",
-      ends: date + "T17:00+08:00",
+      date,
+      kind: "Regular",
+      staff: [cashier, kitchen],
+      start: "08:00",
+      end: "17:00",
     },
     mgr,
   );
   await assert.rejects(
     run(
-      "schedule",
+      "roster",
       {
-        actor: cashier,
-        starts: date + "T09:00+08:00",
-        ends: date + "T16:00+08:00",
+        date,
+        kind: "Regular",
+        staff: [cashier, cashier],
+        start: "09:00",
+        end: "16:00",
+        reason: "Duplicate",
+        revision: 1,
       },
       mgr,
     ),
   );
-  assert.equal((await view(kitchen)).schedule, null);
+  assert.equal((await view(kitchen)).schedule.length, 2);
   const a = await run("clock_in", {}, cashier);
   await run(
     "attendance",
     {
       id: a,
-      start: date + "T08:10+08:00",
-      end: date + "T17:45+08:00",
-      breaks: 30,
+      start: date + "T00:00+08:00",
+      end: "",
+      breaks: 0,
       reason: "Missed punch",
     },
     mgr,
   );
-  assert.equal((await view(cashier)).attendance[0].breaks, 30);
+  assert.equal(
+    (await view(cashier)).attendance[0].assignment,
+    (await view(cashier)).schedule.find((s) => s.actor === cashier).id,
+  );
   const ingredient = await run("ingredient", {
     name: "Test drink",
     category: "Drinks",
@@ -123,7 +132,9 @@ test("Additional controls, reporting, and private Storage policy checks", async 
   assert.equal(bill.customer, null);
   assert.deepEqual(bill.details, { name: "Mia", note: "Less sauce" });
   assert.deepEqual(
-    (await view(kitchen)).orders.find((o) => o.id === named).details,
+    (
+      await call(db, kitchen, null, date, date, undefined, "Kitchen Display")
+    ).orders.find((o) => o.id === named).details,
     { note: "Less sauce" },
   );
   await run(

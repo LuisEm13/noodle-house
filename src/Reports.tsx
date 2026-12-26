@@ -35,7 +35,7 @@ import {
   useForms,
   type Columns,
 } from "./ui";
-import { hours, late } from "./Team";
+import { hours, late, overtime } from "./Staffing";
 const raw = ["orders", "completed", "unpaid", "units", "cancelled"];
 const pnl = (s: Row) => ({
   gross_sales: s.gross,
@@ -320,7 +320,7 @@ export default function Reports() {
       "Overtime",
       db.attendance,
       staff,
-      (r) => Math.max(0, hours(r) - db.settings.hours),
+      (r) => overtime(r, db.settings.hours),
       false,
     );
     reports.Attendance = {
@@ -331,6 +331,17 @@ export default function Reports() {
         Out: (r) => when(r.finished),
         Hours: hours,
         "Late minutes": (r) => late(r, db.schedule, db.settings.late),
+        "Overtime hours": (r) => overtime(r, db.settings.hours),
+      },
+    };
+    reports.Absences = {
+      rows: db.schedule.filter((s) => s.absence && inRange(s.starts)),
+      cols: {
+        Employee: staff,
+        Date: (s) => date(s.work_day),
+        Status: (s) => s.absence,
+        Reason: (s) => s.absence_reason,
+        Replaced: (s) => (s.retired ? "Yes" : "No"),
       },
     };
     group(
@@ -407,12 +418,7 @@ export default function Reports() {
     );
     group("By cashier", orders, staff, sales);
     group("Order type", orders, (o) => o.kind, sales);
-    group(
-      "By customer",
-      orders,
-      (o) => orderCustomer(db.customers, o),
-      sales,
-    );
+    group("By customer", orders, (o) => orderCustomer(db.customers, o), sales);
     group(
       "Peak hours",
       orders,

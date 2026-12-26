@@ -40,15 +40,22 @@ export default defineConfig(({ mode }) => ({
           noodleShutdown?: Promise<void>;
         };
         if (state.noodleStore) {
-          state.noodleShutdown = state.noodleStore.then((store) =>
-            store.close(),
+          // A failed initial mount has no live database to close on retry.
+          state.noodleShutdown = state.noodleStore.then(
+            (store) => store.close(),
+            () => undefined,
           );
           state.noodleStore = undefined;
         }
-        await state.noodleShutdown;
+        const shutdown = state.noodleShutdown;
+        state.noodleShutdown = undefined;
+        await shutdown;
         const current = mount(server.middlewares, server.config.server.port);
         state.noodleStore = current;
-        const db = await current;
+        const db = await current.catch((error) => {
+          if (state.noodleStore === current) state.noodleStore = undefined;
+          throw error;
+        });
         server.httpServer?.once("close", () => {
           if (state.noodleStore !== current) return;
           state.noodleStore = undefined;

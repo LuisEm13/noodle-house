@@ -64,7 +64,6 @@ import {
   hostedDemo,
   sb,
   invited,
-  roles,
   error,
   type Data,
   type Row,
@@ -82,11 +81,12 @@ const groups: [string, [string, LucideIcon, string?][]][] = [
   [
     "Restaurant operations",
     [
-      ["Point of Sale", Monitor, "C"],
-      ["Orders", ClipboardList, "C"],
-      ["Kitchen Display", ChefHat, "K"],
-      ["Transactions", ReceiptText, "C"],
-      ["Cashier Shifts", Wallet, "C"],
+      ["Daily Operations", ClipboardList, "S"],
+      ["Point of Sale", Monitor, "S"],
+      ["Orders", ClipboardList, "S"],
+      ["Kitchen Display", ChefHat, "S"],
+      ["Transactions", ReceiptText, "S"],
+      ["Cashier Shifts", Wallet, "S"],
     ],
   ],
   [
@@ -94,7 +94,7 @@ const groups: [string, [string, LucideIcon, string?][]][] = [
     [
       ["Products", Utensils],
       ["Categories", Tags],
-      ["Inventory", Package],
+      ["Inventory", Package, "S"],
       ["Recipes & Costing", BookOpen],
       ["Stock Movements", ArrowLeftRight],
       ["Suppliers", Truck],
@@ -102,7 +102,7 @@ const groups: [string, [string, LucideIcon, string?][]][] = [
       ["Waste & Spoilage", Trash2],
     ],
   ],
-  ["Customers", [["Customers", Users, "C"]]],
+  ["Customers", [["Customers", Users, "S"]]],
   [
     "Finance",
     [
@@ -117,8 +117,8 @@ const groups: [string, [string, LucideIcon, string?][]][] = [
     "Employee management",
     [
       ["Employees", Contact],
-      ["Attendance", Clock, "CK"],
-      ["Work Schedules", CalendarRange, "CK"],
+      ["Attendance", Clock, "All"],
+      ["Work Schedules", CalendarRange, "All"],
       ["Employee Activity", Activity],
     ],
   ],
@@ -235,7 +235,7 @@ function App() {
   const [role, session] = useState(() => {
       if (!demo) return "";
       const saved = sessionStorage.getItem("nh-demo-role");
-      return saved && roles.includes(saved) ? saved : "Owner";
+      return saved && /^[0-9a-f-]{36}$/.test(saved) ? saved : "Owner";
     }),
     [route, routeTo] = useState(screen),
     [db, data] = useState<Data | null>(null),
@@ -244,13 +244,21 @@ function App() {
     lock = useRef(false),
     seq = useRef(0);
   const [today, tick] = useState(day()),
+    [scheduleDate, selectDate] = useState(day()),
     [preset, choose] = useState("Today"),
     [custom, change] = useState([today, today]),
     [fly, show] = useState(""),
     [dark, theme] = useState(localStorage.theme === "dark"),
     [small, collapse] = useState(false),
     [mobile, menu] = useState(false);
-  const [lo, hi] = preset === "Custom" ? custom : range(preset, today);
+  const [lo, hi] =
+    route === "Work Schedules"
+      ? [scheduleDate, scheduleDate]
+      : route === "Daily Operations"
+        ? [today, today]
+        : preset === "Custom"
+          ? custom
+          : range(preset, today);
   const refresh = useCallback(async () => {
     if (!role || role === "reset") return;
     const id = ++seq.current;
@@ -378,9 +386,14 @@ function App() {
     .map(([g, items]) => ({
       g,
       items: items.filter(
-        ([, , permission]) =>
+        ([title, , permission]) =>
           owner ||
-          (manage ? permission !== "O" : permission?.includes(me.role[0])),
+          (me.role === "Staff" &&
+            title === "Cashier Shifts" &&
+            me.drawerOpen) ||
+          (manage
+            ? permission !== "O"
+            : permission === "All" || (me.onDuty && permission === "S")),
       ),
     }))
     .filter((g) => g.items.length);
@@ -430,6 +443,8 @@ function App() {
         "Suppliers",
         "Settings",
         "Employees",
+        "Daily Operations",
+        "Work Schedules",
       ].includes(page);
   const Page = dashboard
     ? Dashboard
@@ -451,7 +466,9 @@ function App() {
               "Attendance",
               "Work Schedules",
               "Employees",
-            ].includes(page)
+              "Daily Operations",
+            ].includes(page) ||
+            (page === "Inventory" && !manage)
           ? Team
           : Manage;
   return (
@@ -466,6 +483,8 @@ function App() {
         busy,
         run,
         page,
+        scheduleDate,
+        selectDate,
         refresh,
         logout,
       }}
@@ -730,14 +749,18 @@ function App() {
             <fieldset disabled={busy} className="min-w-0">
               <legend className="mb-2 font-semibold">Switch demo role</legend>
               <div className="grid grid-cols-2 gap-2">
-                {roles.map((r) => (
+                {db.demoPeople?.map((r) => (
                   <B
-                    key={r}
-                    variant={me.role === r ? "default" : "outline"}
-                    aria-pressed={me.role === r}
-                    onClick={() => (me.role !== r ? changeRole(r) : show(""))}
+                    key={r.id}
+                    variant={me.id === r.id ? "default" : "outline"}
+                    aria-pressed={me.id === r.id}
+                    onClick={() =>
+                      me.id !== r.id ? changeRole(r.id) : show("")
+                    }
+                    className="h-auto py-2 flex-col"
                   >
-                    {r}
+                    <span>{r.name}</span>
+                    <span className="text-xs font-normal">{r.role}</span>
                   </B>
                 ))}
               </div>

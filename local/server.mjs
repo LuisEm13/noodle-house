@@ -18,6 +18,7 @@ export default async function server(middleware, port = 5173) {
     await db.transaction(async (tx) => {
       await tx.exec(read("supabase/sample-menu.sql"));
       await tx.exec(read("local/example.sql"));
+      await tx.exec(read("local/roster.sql"));
     });
   if (first && persist) await saveDatabase(db, path);
   middleware.use("/__example", async (req, res) => {

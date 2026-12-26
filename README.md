@@ -11,7 +11,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Open [Noodle House](http://127.0.0.1:5173). The default dev server opens the local dashboard directly as the example owner. Select the profile in the top right to switch between Owner, Manager, Cashier and Kitchen. The tab remembers your role. The cashier starts with an open shift and a ₱300 float. Open your own shift in **Cashier Shifts** to test cash as owner.
+Open [Noodle House](http://127.0.0.1:5173). The default dev server opens the local dashboard directly as the example owner. Select the profile in the top right to choose an example employee. The tab remembers your choice. Ana Cruz has a sample drawer with a ₱300 float. Open your own shift in **Cashier Shifts** to test cash as owner.
 
 The first launch creates a week of example sales with 5–10 orders per day, based on the Manila date. The demo stores your changes in `.local/cart-demo-5173.tar.gz`. Tabs at the same address share data. An optional second demo (`npm.cmd run dev:demo`) uses its own database at port 5174. Earlier snapshots in `.local/demo.tar.gz` remain untouched.
 
@@ -36,6 +36,14 @@ npm.cmd run build
 The database tests create disposable PostgreSQL databases and exercise the SQL as the authenticated role. The Storage policy test uses a local stand-in for the managed tables. The browser suite starts an isolated Vite server on port 5407 and uses headless Microsoft Edge. The example database and live Supabase project are separate from this test. UI evidence goes into `test-results`. Vite writes the build into `dist`.
 
 See [Deployment and recovery](DEPLOYMENT.md) for the dedicated Supabase configuration, owner bootstrap, rollout checks and Vercel settings. See [Artwork](assets/README.md) for the banner reconstruction, illustrative photography and exact prompts.
+
+## Two-person staffing
+
+1. In **Employees**, the owner maintains profiles, contact details, hire dates and employment status. Inactive and resigned employees stay in history and cannot work shifts. Staff and Trainee are separate access levels. The owner can promote a trainee after finishing or reassigning their training shifts.
+2. In **Work Schedules**, choose a Manila calendar date. **Assign team** saves both regular staff together for one same-day shift. Unsaved dates have no assignments. Mark unavailable employees before scheduling. **Edit team** supports substitutions. **Swap shifts** exchanges two regular employees across dates in one transaction. The History tab lists prior plans, authors and reasons. Attendance already linked to a shift stays attached.
+3. For training, add a trainee and choose an assigned trainer. **Review training** records the trainer, progress and evaluation. In an approved exception a trainee can fill a counted slot with explicit approval, a regular trainer and a reason. Trainees retain access only to schedules and attendance until promotion. Exceptions allow one to three counted slots. A closed day has none.
+4. Both regular staff assigned today can take orders, collect payments, prepare food, serve customers and monitor inventory. **Daily Operations** includes their shared checklist, including opening, hygiene and closing. Each uses a separate drawer. Final financial reconciliation is reserved for management. Off-duty staff see schedules and their attendance.
+5. Use **Attendance** to record time in and out. Managers and owners can add missed punches, correct a punch with a reason, or mark an absence as absent or excused. A missing punch is flagged for review. Late minutes use the shift start and configured grace period. Overtime uses hours worked after breaks above the configured regular hours. Changes appear in Business History.
 
 ## Shop operations
 
@@ -72,7 +80,7 @@ The cashier who took the payment, managers and the owner can open **Transactions
 | `src/Dashboard.tsx`, `src/Reports.tsx` | Dashboard, reports, daily closing and audit history |
 | `src/Operations.tsx` | Orders, POS, kitchen, receipts and collections |
 | `src/GcashProof.tsx` | GCash camera capture, photo review and retrieval |
-| `src/Manage.tsx`, `src/Team.tsx` | Catalog, inventory, spending, customers, employees, scheduling and shifts |
+| `src/Manage.tsx`, `src/Team.tsx`, `src/Staffing.tsx` | Catalog, inventory, spending, customers, employees, scheduling and shifts |
 | `supabase/migrations` | Ordered database definitions and access rules |
 | `supabase/functions/employee` | Owner-authorized Supabase Auth invitations |
 | `supabase/sample-menu.sql` | Optional example menu and recipes with zero opening inventory |

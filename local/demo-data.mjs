@@ -17,14 +17,17 @@ export async function createExample(tx, migrations) {
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
   await tx.exec(localStorageSchema);
   for (const sql of migrations) await tx.exec(sql);
-  for (const [role, name] of Object.entries({
-    Owner: "Maria Santos",
-    Manager: "Marco Reyes",
-    Cashier: "Ana Cruz",
-    Kitchen: "Leo Tan",
-  })) {
+  for (const [role, name, account] of [
+    ["Owner", "Maria Santos", "owner"],
+    ["Manager", "Marco Reyes", "manager"],
+    ["Staff", "Ana Cruz", "cashier"],
+    ["Staff", "Leo Tan", "kitchen"],
+    ["Staff", "Rina Ramos", "rina"],
+    ["Staff", "Luis Diaz", "luis"],
+    ["Trainee", "Nina Lim", "nina"],
+  ]) {
     const id = crypto.randomUUID(),
-      email = role.toLowerCase() + "@demo.local";
+      email = account + "@demo.local";
     await tx.query("insert into auth.users values($1,$2)", [id, email]);
     await tx.query(
       "insert into nh.staff(id,name,role,email) values($1,$2,$3,$4)",
@@ -32,9 +35,14 @@ export async function createExample(tx, migrations) {
     );
   }
 }
-export const user = async (db, role) =>
-  (await db.query("select id from nh.staff where role=$1 limit 1", [role]))
-    .rows[0].id;
+export async function user(db, account) {
+  const result = await db.query(
+    "select id from nh.staff where active and (role::text=$1 or id::text=$1 or email=$1) order by name limit 1",
+    [account],
+  );
+  if (!result.rows.length) throw Error("Choose an active demo employee.");
+  return result.rows[0].id;
+}
 export async function storeProof(db, id, { photo, path }, validatePhoto) {
   return db.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [id]);
@@ -98,12 +106,20 @@ export async function runExample(db, payload, validatePhoto) {
     !(
       await db.query("select 1 from auth.users where email=$1", [command.email])
     ).rows.length &&
-    role === "Owner"
+    (await db.query("select role from nh.staff where id=$1", [id])).rows[0]
+      .role === "Owner"
   )
     await db.query("insert into auth.users values(gen_random_uuid(),$1)", [
       command.email,
     ]);
-  return proof
+  const result = proof
     ? await storeProof(db, id, proof, validatePhoto)
     : await call(db, id, command, lo, hi, key, screen);
+  if (!proof && !command)
+    result.demoPeople = (
+      await db.query(
+        "select id,name,role from nh.staff where active order by role,name",
+      )
+    ).rows;
+  return result;
 }

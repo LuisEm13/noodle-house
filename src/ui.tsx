@@ -80,11 +80,11 @@ export function Tag({ children }: { children: ReactNode }) {
     <span
       className={
         "tag " +
-        (/^(Paid|Completed|Received|Ready|Active|Approved|Sufficient|Closed|In stock|Reconciled|Open)/.test(
+        (/^(Paid|Completed|Received|Ready|Active|Approved|Sufficient|Closed|In stock|Reconciled|Open|On duty|Regular)/.test(
           s,
         )
           ? "green"
-          : /^(Cancelled|Voided|Inactive|Out |Unpaid|Archived|Refunded|Late|Shortage)/.test(
+          : /^(Cancelled|Voided|Inactive|Out |Unpaid|Archived|Refunded|Late|Shortage|Absent|Resigned|Missing|Low stock)/.test(
                 s,
               )
             ? "red"

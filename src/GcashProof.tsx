@@ -248,7 +248,7 @@ export function ProofViewer({ path }: { path: string }) {
     }
     wait(true);
     try {
-      setPhoto(await downloadProof(db.me.role, path));
+      setPhoto(await downloadProof(db.me.id, path));
     } catch (e) {
       error(e);
     } finally {

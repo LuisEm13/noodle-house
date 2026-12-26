@@ -3,6 +3,8 @@ import { worker } from "@electric-sql/pglite/worker";
 import { createExample } from "../local/demo-data.mjs";
 import menu from "../supabase/sample-menu.sql?raw";
 import examples from "../local/example.sql?raw";
+import roster from "../local/roster.sql?raw";
+import staffing from "../supabase/migrations/20261226000700_staffing.sql?raw";
 
 const migrations = import.meta.glob("../supabase/migrations/*.sql", {
   eager: true,
@@ -23,6 +25,14 @@ worker({
         );
         await tx.exec(menu);
         await tx.exec(examples);
+        await tx.exec(roster);
+      });
+    } else if (
+      !(await db.query("select to_regclass('nh.rosters') as n")).rows[0].n
+    ) {
+      await db.transaction(async (tx) => {
+        await tx.exec(staffing);
+        await tx.exec(roster);
       });
     }
     return db;

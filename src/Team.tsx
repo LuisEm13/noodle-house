@@ -1,15 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
-  stamp,
   day,
   when,
   date,
-  offset,
-  time,
   name,
   money,
-  num,
   roles,
   error,
   sb,
@@ -46,27 +42,13 @@ export function shiftValues(r: Row) {
     variance: r.variance,
   };
 }
-export function hours(r: Row) {
-  return r.finished
-    ? num(
-        (Date.parse(r.finished) - Date.parse(r.created_at)) / 3600000 -
-          r.breaks / 60,
-      )
-    : 0;
-}
-export function late(r: Row, schedule: Row[], grace: number) {
-  const shift = schedule.find(
-    (s) => s.actor === r.actor && day(s.starts) === day(r.created_at),
-  );
-  return shift
-    ? Math.max(
-        0,
-        Math.floor(
-          (Date.parse(r.created_at) - Date.parse(shift.starts)) / 60000,
-        ) - grace,
-      )
-    : 0;
-}
+import {
+  hours,
+  Attendance,
+  DailyOperations,
+  WorkSchedules,
+  StockMonitor,
+} from "./Staffing";
 function Settings() {
   const { db, run, lo, hi, busy } = useShop(),
     [v, set] = useState<Row>(db.settings);
@@ -159,10 +141,9 @@ function Settings() {
   );
 }
 export default function Team() {
-  const { db, run, owner, manage, page, lo, inRange } = useShop(),
-    { open, confirm, form } = useForms();
-  const [focus, show] = useState(""),
-    [week, set] = useState(lo);
+  const { db, owner, manage, page } = useShop(),
+    { open, form } = useForms();
+  const [focus, show] = useState("");
   const who = (r: Row) => name(db.staff, r.actor),
     me = db.me.id;
   if (page === "Settings") return <Settings />;
@@ -290,7 +271,7 @@ export default function Team() {
   } else if (page === "Employees") {
     const edit = (r?: Row) =>
       open({
-        title: r ? "Edit employee" : "Invite employee",
+        title: r ? "Edit employee" : "Add employee",
         op: "employee",
         initial: r
           ? {
@@ -298,22 +279,33 @@ export default function Team() {
               name: r.name,
               email: r.email,
               role: r.role,
-              active: r.active,
+              employment: r.employment,
               id: r.id,
             }
-          : { active: true },
+          : { employment: "Active", role: "Staff", date: day() },
         fields: [
           ["name", "Full name"],
           ["email", "Account email", "email"],
-          ["role", "Role", roles],
+          [
+            "role",
+            "Access",
+            (r?.role === "Trainee" ? ["Trainee"] : roles).map((role) => [
+              role,
+              role === "Staff" ? "All-around staff" : role,
+            ]),
+          ],
+          [
+            "employment",
+            "Employment status",
+            ["Active", "Inactive", "Resigned"],
+          ],
           ["position", "Position", "text", true],
           ["contact", "Phone", "tel", true],
-          ["date", "Date hired", "date", true],
+          ["date", "Date hired", "date"],
           ["rate", "Daily rate (₱)", "number", true],
           ["emergency", "Emergency contact", "text", true],
           ["photo", "Profile photo", "portrait", true],
           ["notes", "Notes", "textarea", true],
-          ["active", "Active account", "check"],
         ],
         submit: r ? "Save" : "Create employee",
       });
@@ -329,13 +321,20 @@ export default function Team() {
           rows={db.staff}
           cols={{
             Employee: (r) => r.name,
-            Role: (r) => r.role,
-            Status: (r) => <Tag>{r.active ? "Active" : "Inactive"}</Tag>,
+            Access: (r) => (r.role === "Staff" ? "All-around staff" : r.role),
+            Status: (r) => <Tag>{r.employment}</Tag>,
+            Hired: (r) => (r.data.date ? date(r.data.date) : "—"),
+            Phone: (r) => r.data.contact,
+            Training: (r) => {
+              const last = db.training.find((t) => t.actor === r.id);
+              return last
+                ? last.progress + "% · " + name(db.staff, last.trainer)
+                : "—";
+            },
             ...(owner
               ? {
                   Email: (r: Row) => r.email,
                   Position: (r: Row) => r.data.position,
-                  Phone: (r: Row) => r.data.contact,
                 }
               : {}),
             ID: (r) => r.id,
@@ -343,6 +342,69 @@ export default function Team() {
           actions={(r) => (
             <>
               <Link onClick={() => show(r.id)}>History</Link>
+              {r.active && r.role === "Trainee" && (
+                <Link
+                  onClick={() =>
+                    open({
+                      title: "Training review · " + r.name,
+                      op: "training",
+                      initial: {
+                        actor: r.id,
+                        trainer:
+                          db.training.find((t) => t.actor === r.id)?.trainer ||
+                          db.schedule.find(
+                            (s) => s.actor === r.id && !s.retired,
+                          )?.trainer,
+                        progress:
+                          db.training.find((t) => t.actor === r.id)?.progress ??
+                          0,
+                      },
+                      fields: [
+                        [
+                          "trainer",
+                          "Trainer",
+                          opts(db.staff.filter((e) => e.role === "Staff")),
+                        ],
+                        ["progress", "Progress (%)", "number"],
+                        ["evaluation", "Evaluation", "textarea"],
+                      ],
+                    })
+                  }
+                >
+                  Review training
+                </Link>
+              )}
+              {owner && r.active && r.role === "Trainee" && (
+                <Link
+                  onClick={() =>
+                    open({
+                      title: "Promote " + r.name,
+                      op: "employee",
+                      initial: {
+                        ...r.data,
+                        id: r.id,
+                        name: r.name,
+                        email: r.email,
+                        role: "Staff",
+                        position: "All-around staff",
+                        employment: "Active",
+                        promote: true,
+                      },
+                      info: (
+                        <p>
+                          Complete or reassign training shifts before promotion.
+                          Access to stall operations starts on a regular
+                          scheduled day.
+                        </p>
+                      ),
+                      fields: [["reason", "Promotion reason", "textarea"]],
+                      submit: "Promote to staff",
+                    })
+                  }
+                >
+                  Promote
+                </Link>
+              )}
               {owner && (
                 <>
                   <Link onClick={() => edit(r)}>Edit</Link>
@@ -367,6 +429,37 @@ export default function Team() {
         />
         {person && (
           <Modal title={person.name} wide close={() => show("")}>
+            <p>
+              {person.role === "Staff" ? "All-around staff" : person.role} ·{" "}
+              {person.employment} · {person.data.contact || "No phone recorded"}
+            </p>
+            <h3>Schedule history</h3>
+            <Table
+              compact
+              rows={db.schedule.filter((s) => s.actor === focus)}
+              cols={{
+                Shift: (s) => when(s.starts),
+                Trainer: (s) => (s.trainer ? name(db.staff, s.trainer) : "—"),
+                Status: (s) =>
+                  s.absence || (s.retired ? "Replaced" : "Scheduled"),
+              }}
+            />
+            {(person.role === "Trainee" ||
+              db.training.some((x) => x.actor === focus)) && (
+              <>
+                <h3>Training history</h3>
+                <Table
+                  compact
+                  rows={db.training.filter((x) => x.actor === focus)}
+                  cols={{
+                    Date: (t) => date(t.created_at),
+                    Trainer: (t) => name(db.staff, t.trainer),
+                    Progress: (t) => t.progress + "%",
+                    Evaluation: (t) => t.evaluation,
+                  }}
+                />
+              </>
+            )}
             <h3>Attendance</h3>
             <Table
               compact
@@ -401,133 +494,10 @@ export default function Team() {
         )}
       </>
     );
-  } else if (page === "Attendance") {
-    const active = db.attendance.find((x) => x.actor === me && !x.finished);
-    content = (
-      <>
-        <div className="actions">
-          {active ? (
-            <B
-              onClick={() =>
-                open({
-                  title: "Time out",
-                  op: "clock_out",
-                  initial: { breaks: 0 },
-                  fields: [["breaks", "Total break minutes", "number"]],
-                })
-              }
-            >
-              Time out
-            </B>
-          ) : (
-            <B onClick={() => run({ op: "clock_in" }).catch(error)}>Time in</B>
-          )}
-        </div>
-        <Table
-          rows={db.attendance}
-          cols={{
-            Employee: who,
-            In: (r) => when(r.created_at),
-            Out: (r) => when(r.finished),
-            Break: (r) => r.breaks + " min",
-            Hours: hours,
-            Late: (r) => late(r, db.schedule, +db.settings.late) + " min",
-            Overtime: (r) =>
-              num(Math.max(0, hours(r) - db.settings.hours || 0)),
-          }}
-          actions={
-            manage
-              ? (r) => (
-                  <Link
-                    onClick={() =>
-                      open({
-                        title: "Correct attendance",
-                        op: "attendance",
-                        initial: {
-                          id: r.id,
-                          start: stamp(r.created_at),
-                          end: r.finished ? stamp(r.finished) : "",
-                          breaks: r.breaks,
-                        },
-                        fields: [
-                          ["start", "Time in", "datetime-local"],
-                          ["end", "Time out", "datetime-local", true],
-                          ["breaks", "Break minutes", "number"],
-                          ["reason", "Reason", "textarea"],
-                        ],
-                        prepare: (v) => ({
-                          ...v,
-                          start: v.start + "+08:00",
-                          end: v.end ? v.end + "+08:00" : "",
-                        }),
-                      })
-                    }
-                  >
-                    Correct
-                  </Link>
-                )
-              : undefined
-          }
-        />
-      </>
-    );
-  } else {
-    const schedule = (r?: Row) =>
-      open({
-        title: "Schedule shift",
-        op: "schedule",
-        initial: r
-          ? { ...r, starts: stamp(r.starts), ends: stamp(r.ends) }
-          : { starts: week + "T08:00", ends: week + "T17:00" },
-        fields: [
-          ["actor", "Employee", opts(db.staff)],
-          ["starts", "From", "datetime-local"],
-          ["ends", "To", "datetime-local"],
-          ["note", "Notes", "textarea", true],
-        ],
-        prepare: (v) => ({
-          ...v,
-          starts: v.starts + "+08:00",
-          ends: v.ends + "+08:00",
-        }),
-      });
-    content = (
-      <>
-        <div className="actions">
-          <label>
-            Week starting
-            <input
-              type="date"
-              value={week}
-              min={offset(lo, -31)}
-              max={offset(lo, 55)}
-              onChange={(e) => e.target.value && set(e.target.value)}
-            />
-          </label>
-          {manage && <Add onClick={() => schedule()}>Assign shift</Add>}
-        </div>
-        <section className="panel">
-          {Array.from({ length: 7 }, (_, i) => offset(week, i)).map((d) => (
-            <div key={d} className="pair">
-              <strong>
-                {date(d, { weekday: "long", month: "short", day: "numeric" })}
-              </strong>
-              {db.schedule
-                .filter((s) => day(s.starts) === d)
-                .map((s) => (
-                  <div className="row" key={s.id}>
-                    <span>
-                      {who(s)} · {time(s.starts)} – {time(s.ends)} {s.note}
-                    </span>
-                    {manage && <Link onClick={() => schedule(s)}>Edit</Link>}
-                  </div>
-                ))}
-            </div>
-          ))}
-        </section>
-      </>
-    );
-  }
+  } else if (page === "Attendance") return <Attendance />;
+  else if (page === "Work Schedules") return <WorkSchedules />;
+  else if (page === "Daily Operations") return <DailyOperations />;
+  else if (page === "Inventory") return <StockMonitor />;
   return (
     <>
       {content}
