@@ -25,22 +25,7 @@ const config = {
   buildCommand: null,
   installCommand: null,
   outputDirectory: "dist",
-  headers: [
-    {
-      source: "/(.*)",
-      headers: [
-        { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "Referrer-Policy", value: "no-referrer" },
-        { key: "Permissions-Policy", value: "camera=(self), microphone=()" },
-        {
-          key: "Content-Security-Policy",
-          value:
-            "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'",
-        },
-      ],
-    },
-  ],
+  headers: JSON.parse(readFileSync("vercel.json", "utf8")).headers,
 };
 writeFileSync(join(root, "vercel.json"), JSON.stringify(config, null, 2));
 console.log("Verified static browser demo in " + root);

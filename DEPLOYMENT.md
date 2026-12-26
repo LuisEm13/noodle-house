@@ -6,15 +6,14 @@ The live target is a new dedicated Supabase project plus a Vercel project with p
 
 The personal demo runs entirely in the browser. It uses a [PGlite worker](https://pglite.dev/docs/multi-tab-worker) and IndexedDB, with the example menu and transactions bundled at build time. It does not require a Supabase account or a running development server.
 
-Build and test from the workspace root. Deploy only the generated directory to the dedicated demo project. The root Vercel configuration is for the authenticated app.
+The GitHub project uses the root `vercel.json` to build the no-login demo. Vercel serves only `dist-demo/noodle-house-demo/dist`. Keep the SQL migrations, sample menu and local seed script available during the build. To verify locally, run both commands from the workspace root.
 
 ```powershell
 npm.cmd run build:demo
 npm.cmd run test:demo
-vercel deploy dist-demo/noodle-house-demo --project noodle-house-demo --scope luisem13s-projects --prod
 ```
 
-The staging directory contains the compiled site and its demo-specific headers. Keep real customer data and payment images out of the demo. Live setup starts below.
+Pushing to `main` triggers deployment to [the public demo](https://noodle-house-one.vercel.app). Keep real customer data and payment images out of the demo. Live setup starts below.
 
 ## 1. Prepare the database
 
@@ -75,7 +74,7 @@ Keep `nh-gcash-proofs` private. The POS saves each proof as a JPEG up to 3 MB. T
 
 ## 4. Host on Vercel
 
-Select a commercial-use eligible team. Import this folder as a Vite application. The included `vercel.json` builds with `npm run build` and serves `dist`. Set both public Vite variables in the target environment before building. Use the dedicated project for production and keep test transactions in a separate test database. Confirm the domain in Supabase Auth redirects. Never expose Vite's development server.
+Select a commercial-use eligible team. Set up a separate authenticated deployment. Replace the demo configuration in that deployment with `npm run build` and output directory `dist`. Update its Content Security Policy to allow the project’s Supabase HTTPS and WebSocket endpoints and signed images. Set both public Vite variables in the target environment before building. Use the dedicated project for production and keep test transactions in a separate test database. Confirm the domain in Supabase Auth redirects. Never expose Vite's development server.
 
 ## 5. Live acceptance checks before opening
 

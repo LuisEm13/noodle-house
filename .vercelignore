@@ -4,4 +4,6 @@ assets
 tests
 test-results
 .env*
-supabase
+supabase/.temp
+supabase/functions
+supabase/config.toml
