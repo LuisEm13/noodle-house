@@ -27,6 +27,7 @@ import {
   Package,
   BookOpen,
   ArrowLeftRight,
+  CalendarClock,
   Truck,
   ShoppingCart,
   Trash2,
@@ -119,6 +120,7 @@ const groups: [string, [string, LucideIcon, string?][]][] = [
       ["Employees", Contact],
       ["Attendance", Clock, "All"],
       ["Work Schedules", CalendarRange, "All"],
+      ["Shift Requests", CalendarClock, "Staff"],
       ["Employee Activity", Activity],
     ],
   ],
@@ -242,6 +244,7 @@ function App() {
     [msg, fail] = useState(""),
     [busy, wait] = useState(false),
     lock = useRef(false),
+    demoRead = useRef<Promise<Data> | null>(null),
     seq = useRef(0);
   const [today, tick] = useState(day()),
     [scheduleDate, selectDate] = useState(day()),
@@ -263,7 +266,15 @@ function App() {
     if (!role || role === "reset") return;
     const id = ++seq.current;
     try {
-      const d = await load(role, lo, hi, route);
+      // The browser demo has a single database worker. During rapid navigation
+      // skip superseded reads before they can queue up ahead of a write.
+      if (hostedDemo && demoRead.current) {
+        await demoRead.current.catch(() => undefined);
+        if (id !== seq.current) return;
+      }
+      const result = load(role, lo, hi, route);
+      if (hostedDemo) demoRead.current = result;
+      const d = await result;
       if (id === seq.current) {
         data(d);
         fail("");
@@ -273,6 +284,8 @@ function App() {
         fail(e.message);
         data(null);
       }
+    } finally {
+      if (hostedDemo && id === seq.current) demoRead.current = null;
     }
   }, [role, lo, hi, route]);
   useEffect(() => {
@@ -309,18 +322,23 @@ function App() {
     if (!role || role === "reset") return;
     void refresh();
     const local = demo ? new BroadcastChannel("nh-local") : null;
-    if (local) local.onmessage = () => void refresh();
+    // run() already awaits a fresh read after each successful write. A
+    // concurrent background refresh must not supersede that read.
+    const syncIfIdle = () => {
+      if (!lock.current) void refresh();
+    };
+    if (local) local.onmessage = syncIfIdle;
     const chan = sb
       ?.channel("nh")
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "nh_updates" },
-        () => void refresh(),
+        syncIfIdle,
       )
       .subscribe();
     const timer = setInterval(
       () => {
-        if (!document.hidden) void refresh();
+        if (!document.hidden) syncIfIdle();
       },
       demo ? 15000 : 60000,
     );
@@ -388,6 +406,7 @@ function App() {
       items: items.filter(
         ([title, , permission]) =>
           owner ||
+          (me.role === "Staff" && permission === "Staff") ||
           (me.role === "Staff" &&
             title === "Cashier Shifts" &&
             me.drawerOpen) ||
@@ -423,6 +442,15 @@ function App() {
       ["Confirmed", "Preparing", "Ready"].includes(o.status),
     );
   const alerts = [
+    ...(manage && db.pendingChanges
+      ? [["Shift requests", db.pendingChanges + " pending", "Shift Requests"]]
+      : []),
+    ...db.shiftNotices.map((n) => [
+      n.kind + " · " + n.status,
+      date(n.day) + (n.proposed !== n.day ? " ↔ " + date(n.proposed) : ""),
+      "Shift Requests",
+      n.id,
+    ]),
     ...low.map((i) => [i.name, i.stock + " " + i.unit + " left", "Inventory"]),
     ...expiry.map((i) => [i.name, "Expires " + date(i.expiry), "Inventory"]),
     ...pending.map((o) => [
@@ -445,6 +473,7 @@ function App() {
         "Employees",
         "Daily Operations",
         "Work Schedules",
+        "Shift Requests",
       ].includes(page);
   const Page = dashboard
     ? Dashboard
@@ -465,6 +494,7 @@ function App() {
               "Cashier Shifts",
               "Attendance",
               "Work Schedules",
+              "Shift Requests",
               "Employees",
               "Daily Operations",
             ].includes(page) ||
@@ -724,11 +754,19 @@ function App() {
       )}
       {fly === "Notifications" && (
         <Modal title={fly} close={() => show("")}>
-          {alerts.map(([n, s, l], i) => (
+          {alerts.map(([n, s, l, notice], i) => (
             <button
               key={i}
               className="row pair w-full"
-              onClick={() => {
+              onClick={async () => {
+                if (notice) {
+                  try {
+                    await run({ op: "read_shift_notice", id: notice }, "");
+                  } catch (e) {
+                    error(e);
+                    return;
+                  }
+                }
                 go(l);
                 show("");
               }}

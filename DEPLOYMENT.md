@@ -38,8 +38,9 @@ If CLI installation fails on Windows, apply each migration in order in the dedic
 | 0500 storage | Image and document buckets, Storage policies and the owner check for invitations |
 | 0600 gcash_proof | Private GCash photos, access policies and validation for new payments |
 | 0700 staffing | All-around staff access, two-person schedules, availability, training, duties and linked punches |
+| 0800 shift_changes | Staff requests, manager decisions, in-app notices, conflict checks and emergency coverage |
 
-For an existing database through 0600, back it up and apply only 0700. It converts the former Cashier and Kitchen accounts to Staff, preserves historical shifts and links existing punches by Manila date. Review active accounts and their existing assignments before opening. Make future rosters in Work Schedules. Only the local and browser demos load `local/roster.sql`.
+Back up an existing dedicated database and apply only the missing migrations in order. For a database through 0700, apply `20261226000800_shift_changes.sql` once before updating the app. For one through 0600, apply 0700 first. It converts the former Cashier and Kitchen accounts to Staff, preserves historical shifts and links existing punches by Manila date. Review active accounts and their existing assignments before opening. Make future rosters in Work Schedules. Only the local and browser demos load `local/roster.sql`.
 
 Keep schema `nh` outside the Data API exposed schemas. Private tables have RLS and no direct client grants. The app uses only public RPC entry points. The public Realtime signal exposes a version counter. Confirm `public.nh_updates` appears in the Supabase Realtime publication. It contains no ticket data. A change triggers a fresh role-filtered read. The app also refreshes periodically.
 

@@ -1,4 +1,5 @@
 import { chromium } from "playwright";
+import { testShiftRequests } from "./shift-browser.mjs";
 import { mkdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 mkdirSync("test-results", { recursive: true });
@@ -115,6 +116,10 @@ try {
   const form = page.getByRole("dialog");
   await nav("Work Schedules");
   assert.equal(await page.locator(".teamSlot").count(), 3);
+  await page
+    .locator(".dayPlan")
+    .getByText(/9:00 AM – 9:00 PM/)
+    .waitFor();
   await shot("staff-calendar");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(250);
@@ -128,6 +133,8 @@ try {
   const nextDay = page.locator(".monthGrid button").nth(15);
   await nextDay.click();
   await btn("Assign team").click();
+  assert.equal(await form.getByLabel("Start time").inputValue(), "09:00");
+  assert.equal(await form.getByLabel("End time").inputValue(), "21:00");
   const chooseName = async (label, name) =>
     form
       .getByRole("combobox", { name: label, exact: true })
@@ -169,6 +176,10 @@ try {
   await form.waitFor({ state: "detached" });
   await page
     .locator(".teamSlot")
+    .filter({ hasText: "Training · Ana Cruz" })
+    .waitFor();
+  await page
+    .locator(".teamSlot")
     .filter({ hasText: "Luis Diaz" })
     .getByRole("button", { name: "Record absence" })
     .click();
@@ -205,12 +216,17 @@ try {
   assert.ok(await btn("Time in").isDisabled());
   await nav("Work Schedules");
   assert.equal(await btn("Edit team").count(), 0);
+  assert.equal(
+    await page.locator("nav a").filter({ hasText: "Shift Requests" }).count(),
+    0,
+  );
   await btn("Switch demo role").click();
   await btn("Maria Santos Owner").click();
   await page.getByText("Sales overview", { exact: true }).waitFor();
   console.log(
     "Calendar, two-person selection, absence, substitution, trainer, review, restricted attendance passed",
   );
+  await testShiftRequests(page, shot);
   await nav("Products");
   await btn("Add product").click();
   await form.getByLabel("Product name").fill("Test noodles");
@@ -367,7 +383,12 @@ try {
   console.log(
     "Free text, dine-in, delivery, GCash proof, denied-camera attachment, simulated camera, retakes and retrieval passed",
   );
-  assert.ok(!(await page.locator("body").innerText()).includes("₱"));
+  // Recharts leaves an aria-hidden measurement span outside the app after
+  // a dashboard visit. Check the entire application and any open dialogs.
+  assert.doesNotMatch(
+    (await page.locator('#root, [role="dialog"]').allInnerTexts()).join(" "),
+    /₱/,
+  );
   await shot("kitchen");
   for (const step of ["Start preparing", "Mark ready", "Mark completed"])
     await ticket.getByRole("button", { name: step }).click();

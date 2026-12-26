@@ -35,6 +35,7 @@ import {
   type FormSpec,
 } from "./ui";
 import "./staffing.css";
+import { ScheduleActions } from "./ShiftRequests";
 
 export function hours(r: Row) {
   return r.finished
@@ -447,7 +448,7 @@ function RosterEditor({ d, close }: { d: string; close: () => void }) {
     revision: prev?.revision || 0,
     kind: plan?.kind || "Regular",
     start: plan?.start || "09:00",
-    end: plan?.end || "17:00",
+    end: plan?.end || "21:00",
     staff: initial.length ? initial : ["", ""],
     training: plan?.training || [],
     authorizeTrainee: !!plan?.authorizeTrainee,
@@ -712,15 +713,16 @@ function RosterEditor({ d, close }: { d: string; close: () => void }) {
 function Swap({ d, close }: { d: string; close: () => void }) {
   const { db, run, busy } = useShop();
   const [v, set] = useState<Row>({});
-  const choices = (date: string) =>
-    slots(db, date)
-      .filter(
-        (s) => s.counted && !s.training && !s.absence && !attendance(db, s),
-      )
-      .map((s) => [s.actor, name(db.staff, s.actor)]);
-  const others = db.rosters.filter(
+  const current = db.changeDays.find((h) => h.work_day === d);
+  const choices = (date: string): string[][] =>
+    (db.changeDays.find((h) => h.work_day === date)?.outgoing || [])
+      .filter((id: string) => date === d || current?.available.includes(id))
+      .map((id: string) => [id, name(db.staff, id)]);
+  const others = db.changeDays.filter(
     (h) =>
-      h.work_day >= day() && h.work_day !== d && choices(h.work_day).length,
+      h.work_day !== d &&
+      h.available.includes(v.first) &&
+      choices(h.work_day).length,
   );
   return (
     <Modal title="Swap shifts" close={close}>
@@ -733,8 +735,9 @@ function Swap({ d, close }: { d: string; close: () => void }) {
                 op: "swap",
                 ...v,
                 date: d,
-                revision: roster(db, d)?.revision,
-                otherRevision: roster(db, v.other)?.revision,
+                revision: current?.revision,
+                otherRevision: others.find((h) => h.work_day === v.other)
+                  ?.revision,
               },
               "Both shifts updated",
             );
@@ -751,7 +754,13 @@ function Swap({ d, close }: { d: string; close: () => void }) {
         <Fields
           v={v}
           set={(next) =>
-            set(next.other !== v.other ? { ...next, second: "" } : next)
+            set(
+              next.first !== v.first
+                ? { ...next, other: "", second: "" }
+                : next.other !== v.other
+                  ? { ...next, second: "" }
+                  : next,
+            )
           }
           fields={[
             ["first", "Employee · " + dateTitle(d), choices(d)],
@@ -768,7 +777,9 @@ function Swap({ d, close }: { d: string; close: () => void }) {
             ["reason", "Reason", "textarea"],
           ]}
         />
-        {!others.length && <small>Schedule another operating day first.</small>}
+        {v.first && !others.length && (
+          <small>No compatible shift available.</small>
+        )}
         <footer>
           <B type="button" variant="outline" onClick={close}>
             Cancel
@@ -939,17 +950,18 @@ export function WorkSchedules() {
               <B onClick={() => show("team")}>
                 {h || assigned.length ? "Edit team" : "Assign team"}
               </B>
-              {h &&
-                assigned.some(
-                  (s) => !s.training && !s.absence && !attendance(db, s),
-                ) && (
-                  <B variant="outline" onClick={() => show("swap")}>
-                    <ArrowRightLeft />
-                    Swap shifts
-                  </B>
-                )}
+              {db.changeDays.some(
+                (x) => x.work_day === d && x.outgoing.length,
+              ) && (
+                <B variant="outline" onClick={() => show("swap")}>
+                  <ArrowRightLeft />
+                  Swap shifts
+                </B>
+              )}
+              <ScheduleActions day={d} />
             </div>
           )}
+          {!manage && <ScheduleActions day={d} />}
           {manage && (
             <div className="mt-4">
               <h3>Available employees</h3>

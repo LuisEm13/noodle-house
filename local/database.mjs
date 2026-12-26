@@ -33,6 +33,14 @@ export async function setup(snapshot) {
         await tx.exec(read("supabase/migrations/20261226000700_staffing.sql"));
         await tx.exec(read("local/roster.sql"));
       });
+    if (
+      !(await db.query("select to_regclass('nh.shift_changes') as n")).rows[0].n
+    )
+      await db.transaction((tx) =>
+        tx.exec(read("supabase/migrations/20261226000800_shift_changes.sql")),
+      );
+    // The browser worker also upgrades old sample hours when opening a saved demo.
+    await db.exec(read("local/demo-shift-hours.sql"));
     return db;
   }
   const migrations = readdirSync("supabase/migrations")

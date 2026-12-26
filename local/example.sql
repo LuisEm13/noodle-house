@@ -35,7 +35,7 @@ begin
 
     n := (array[8,7,10,6,9,5,8])[d+1];
     for z in 1..n loop
-      ts := opened + interval '9 hours' * (z-0.5)/n;
+      ts := opened + interval '12 hours' * (z-0.5)/n;
       if d=0 then
         ts := opened + (now()-opened) * (z-0.5)/n;
         if z>=n-1 then ts := greatest(ts,now()-(1+3*(n-z))*interval '1 minute'); end if;
@@ -87,7 +87,7 @@ begin
       values('Expense',-amount,'Cash',description_,exp,cashier,opened);
     if d>0 then
       update nh.shifts set actual=(select expected from nh.drawers where id=sid),
-        closed=opened+interval '9 hours' where id=sid;
+        closed=opened+interval '12 hours' where id=sid;
     end if;
   end loop;
 end$$;

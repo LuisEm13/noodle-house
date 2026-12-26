@@ -42,8 +42,24 @@ See [Deployment and recovery](DEPLOYMENT.md) for the dedicated Supabase configur
 1. In **Employees**, the owner maintains profiles, contact details, hire dates and employment status. Inactive and resigned employees stay in history and cannot work shifts. Staff and Trainee are separate access levels. The owner can promote a trainee after finishing or reassigning their training shifts.
 2. In **Work Schedules**, choose a Manila calendar date. **Assign team** saves both regular staff together for one same-day shift. Unsaved dates have no assignments. Mark unavailable employees before scheduling. **Edit team** supports substitutions. **Swap shifts** exchanges two regular employees across dates in one transaction. The History tab lists prior plans, authors and reasons. Attendance already linked to a shift stays attached.
 3. For training, add a trainee and choose an assigned trainer. **Review training** records the trainer, progress and evaluation. In an approved exception a trainee can fill a counted slot with explicit approval, a regular trainer and a reason. Trainees retain access only to schedules and attendance until promotion. Exceptions allow one to three counted slots. A closed day has none.
-4. Both regular staff assigned today can take orders, collect payments, prepare food, serve customers and monitor inventory. **Daily Operations** includes their shared checklist, including opening, hygiene and closing. Each uses a separate drawer. Final financial reconciliation is reserved for management. Off-duty staff see schedules and their attendance.
+4. Both regular staff assigned today can take orders, collect payments, prepare food, serve customers and monitor inventory. **Daily Operations** includes their shared checklist, including opening, hygiene and closing. Each uses a separate drawer. Final financial reconciliation is reserved for management. Off-duty staff see schedules, shift requests and their attendance.
 5. Use **Attendance** to record time in and out. Managers and owners can add missed punches, correct a punch with a reason, or mark an absence as absent or excused. A missing punch is flagged for review. Late minutes use the shift start and configured grace period. Overtime uses hours worked after breaks above the configured regular hours. Changes appear in Business History.
+
+### Shift requests
+
+Regular staff can open **Shift Requests** even when off duty. Select **Request shift change**, the affected date and current shift, then the proposed shift and a reason. The daily shift defaults to **9:00 AM – 9:00 PM** in Manila time. The overtime threshold is configured separately in **Settings → Inventory & attendance**.
+
+| Request | Employee selects | Manager or owner reviews |
+| --- | --- | --- |
+| Shift Swap | Another published shift and an eligible partner | Both employees exchange days |
+| Shift Replacement | Available cover for the same date and hours | The cover takes the employee’s slot |
+| Schedule Change | Another published shift, without a partner | Choose who covers the original shift and who gives up a slot on the proposed date |
+
+Pending requests leave the official schedule intact. Requesters can cancel while pending. Managers and owners can review all pending requests on the **Dashboard** or in **Shift Requests**. Rejection requires a note. Approval validates both rosters again and commits all affected assignments and the decision together. A changed roster, leave, attended shift, open drawer or conflict can block approval. Reject stale requests or ask the requester to cancel and submit an updated request.
+
+Requests apply to regular two-person shifts. An incoming employee also takes over the slot’s training duties. For urgent coverage use **Work Schedules → Emergency reassignment**, select an available employee and enter the reason. This creates a separate management record and leaves pending requests for explicit review. Special arrangements and closed days remain under **Edit team**.
+
+Both swap participants receive an in-app bell notification on approval or rejection. Opening it marks only that employee’s notification as read. **Shift Requests** keeps decisions, **Work Schedules → History** keeps roster versions and **Business History** records who acted. A partner cannot see the requester’s private reason. To try multiple roles in the browser demo, switch accounts within the same browser profile.
 
 ## Shop operations
 
@@ -80,7 +96,7 @@ The cashier who took the payment, managers and the owner can open **Transactions
 | `src/Dashboard.tsx`, `src/Reports.tsx` | Dashboard, reports, daily closing and audit history |
 | `src/Operations.tsx` | Orders, POS, kitchen, receipts and collections |
 | `src/GcashProof.tsx` | GCash camera capture, photo review and retrieval |
-| `src/Manage.tsx`, `src/Team.tsx`, `src/Staffing.tsx` | Catalog, inventory, spending, customers, employees, scheduling and shifts |
+| `src/Manage.tsx`, `src/Team.tsx`, `src/Staffing.tsx`, `src/ShiftRequests.tsx` | Catalog, inventory, spending, customers, employees, scheduling, shift changes and approvals |
 | `supabase/migrations` | Ordered database definitions and access rules |
 | `supabase/functions/employee` | Owner-authorized Supabase Auth invitations |
 | `supabase/sample-menu.sql` | Optional example menu and recipes with zero opening inventory |

@@ -84,7 +84,7 @@ export function Tag({ children }: { children: ReactNode }) {
           s,
         )
           ? "green"
-          : /^(Cancelled|Voided|Inactive|Out |Unpaid|Archived|Refunded|Late|Shortage|Absent|Resigned|Missing|Low stock)/.test(
+          : /^(Rejected|Cancelled|Voided|Inactive|Out |Unpaid|Archived|Refunded|Late|Shortage|Absent|Resigned|Missing|Low stock)/.test(
                 s,
               )
             ? "red"

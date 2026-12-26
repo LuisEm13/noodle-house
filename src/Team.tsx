@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { ShiftRequests } from "./ShiftRequests";
 import {
   day,
   when,
@@ -108,7 +109,7 @@ function Settings() {
       {section("Inventory & attendance", [
         ["stage", "Deduct stock when", ["Confirmed", "Preparing"]],
         ["expiry", "Expiry alert (days)", "number"],
-        ["hours", "Regular shift (hours)", "number"],
+        ["hours", "Hours before overtime", "number"],
         ["late", "Grace period (minutes)", "number"],
       ])}
       <section className="panel">
@@ -496,6 +497,7 @@ export default function Team() {
     );
   } else if (page === "Attendance") return <Attendance />;
   else if (page === "Work Schedules") return <WorkSchedules />;
+  else if (page === "Shift Requests") return <ShiftRequests />;
   else if (page === "Daily Operations") return <DailyOperations />;
   else if (page === "Inventory") return <StockMonitor />;
   return (

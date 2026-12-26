@@ -8,6 +8,7 @@ export type Data = {
   summary: Row;
   previous: Row;
   closing: Row;
+  pendingChanges?: number;
   demoPeople?: Row[];
 } & Record<
   | "daily"
@@ -31,6 +32,9 @@ export type Data = {
   | "training"
   | "unavailable"
   | "rosterHistory"
+  | "shiftChanges"
+  | "shiftNotices"
+  | "changeDays"
   | "shifts"
   | "closings"
   | "audit",
@@ -199,6 +203,9 @@ export async function load(
     "training",
     "unavailable",
     "rosterHistory",
+    "shiftChanges",
+    "shiftNotices",
+    "changeDays",
     "audit",
     "closings",
     "waste",

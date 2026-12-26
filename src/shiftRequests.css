@@ -1,0 +1,62 @@
+.shiftInbox,
+.shiftRequest,
+.requestReason {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.shiftRequest {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.shiftDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  border-radius: 10px;
+  background: var(--base);
+  padding: 12px 15px;
+  gap: 12px;
+  margin: 12px 0;
+}
+.shiftDetails strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  margin-top: 3px;
+  overflow-wrap: anywhere;
+}
+.shiftDetails svg {
+  color: var(--red);
+}
+.shiftDetails small {
+  display: block;
+  font-size: 12px;
+}
+.requestReason {
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.requestFields .fields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.shiftHint {
+  color: var(--ink);
+  background: var(--tint);
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+@media (max-width: 560px) {
+  .shiftRequest .row {
+    align-items: start;
+    flex-direction: column;
+  }
+  .shiftRequest .row > div {
+    max-width: 100%;
+  }
+  .shiftRequest .btn {
+    width: 100%;
+  }
+}

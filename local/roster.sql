@@ -32,7 +32,7 @@ begin
   for n in 0..6 loop
     d:=nh.day()+n;
     pair:=case n%4 when 0 then array[a,b] when 1 then array[c,f] when 2 then array[a,c] else array[b,f] end;
-    perform nh.set_roster(jsonb_build_object('date',d,'kind','Regular','start','09:00','end','17:00',
+    perform nh.set_roster(jsonb_build_object('date',d,'kind','Regular','start','09:00','end','21:00',
       'staff',pair,'training',case when n=0 then jsonb_build_array(jsonb_build_object('actor',t,'trainer',a)) else '[]'::jsonb end));
   end loop;
   insert into nh.training(actor,trainer,progress,evaluation,author)
