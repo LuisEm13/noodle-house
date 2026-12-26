@@ -1,0 +1,7 @@
+.local
+dist-demo
+assets
+tests
+test-results
+.env*
+supabase

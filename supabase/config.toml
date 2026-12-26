@@ -1,0 +1,7 @@
+project_id = "noodle-house"
+[auth]
+enabled = true
+enable_signup = false
+site_url = "http://127.0.0.1:5173"
+[functions.employee]
+verify_jwt = false

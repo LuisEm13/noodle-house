@@ -1,0 +1,198 @@
+.pos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 20px;
+  align-items: start;
+}
+.pos .search {
+  flex: 1;
+}
+.menuGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(159px, 1fr));
+  gap: 14px;
+}
+.pos .product.panel {
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+}
+.product:hover {
+  border-color: var(--red);
+}
+.product img {
+  width: 100%;
+  aspect-ratio: 1.48;
+  object-fit: cover;
+}
+.product > strong {
+  padding: 12px 13px 0;
+  line-height: 1.35;
+}
+.product .row {
+  padding: 8px 13px 13px;
+  width: 100%;
+  margin-top: auto;
+}
+.product small {
+  display: block;
+  font-size: 11px;
+}
+.product b {
+  font-size: 16px;
+  color: var(--red);
+}
+.product svg {
+  background: #c8100a;
+  color: white;
+  padding: 6px;
+  border-radius: 9px;
+  width: 32px;
+  height: 32px;
+}
+.cart {
+  position: sticky;
+  top: 10px;
+  max-height: calc(100dvh - 20px);
+  overflow: auto;
+}
+.cart .fields {
+  margin: 13px 0;
+}
+.customerInput {
+  position: relative;
+  margin-bottom: 14px;
+}
+.customerInput > svg {
+  position: absolute;
+  left: 12px;
+  top: 13px;
+  pointer-events: none;
+}
+.customerInput > svg,
+.clearCustomer {
+  color: var(--muted);
+}
+.customerInput input {
+  height: 44px;
+  padding: 0 38px;
+}
+.clearCustomer {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 44px;
+}
+.cartLine,
+.paymentBlock {
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+}
+.proofBox {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: var(--base);
+  border-radius: 12px;
+}
+.proofBox p {
+  margin: 6px 0 12px;
+}
+.proofBox video,
+.proofPhoto {
+  display: block;
+  width: 100%;
+  max-height: 37dvh;
+  object-fit: contain;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #181716;
+}
+.pair .proofPhoto {
+  max-height: 65dvh;
+}
+.cartLine .row + .row,
+.cartLine small + .row {
+  margin-top: 9px;
+}
+.cart .chips button {
+  flex: 1;
+  padding: 8px;
+}
+.cart .chips {
+  gap: 6px;
+}
+.receipt {
+  font: 12px/1.5 monospace;
+  max-width: 100%;
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.receipt img {
+  width: 75%;
+  margin: 0 auto 12px;
+}
+.receipt .pair {
+  font-size: inherit;
+  padding: 3px 0;
+  border: 0;
+}
+.ticket {
+  display: flex;
+  flex-direction: column;
+}
+.ticket .btn {
+  min-height: 48px;
+  margin-top: auto;
+}
+.mobileCart.btn {
+  display: none;
+}
+@media (max-width: 1120px) {
+  .pos {
+    grid-template-columns: minmax(0, 1fr) 305px;
+    gap: 12px;
+  }
+  .menuGrid {
+    grid-template-columns: repeat(auto-fill, minmax(143px, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 740px) {
+  .pos {
+    display: block;
+  }
+  .cart {
+    margin: 15px 0 55px;
+    max-height: none;
+    position: static;
+  }
+  .mobileCart.btn {
+    display: flex;
+    position: fixed;
+    bottom: 15px;
+    left: 5%;
+    width: 90%;
+    z-index: 3;
+    height: 48px;
+    box-shadow: 0 4px 16px #0003;
+  }
+}
+@media print {
+  .receipt {
+    margin: 0;
+    padding: 2mm;
+  }
+  body:has(.receipt) .modal {
+    margin: 0;
+    padding: 0;
+  }
+  body:has(.receipt) .modal footer {
+    display: none;
+  }
+}
