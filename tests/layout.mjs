@@ -4,6 +4,7 @@ import { preview } from "vite";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { auditDialogs } from "./layout-dialogs.mjs";
+import assert from "node:assert/strict";
 const flags = new Set(process.argv.slice(2));
 const dialogs = flags.has("--dialogs");
 const baseline = flags.has("--baseline"),
@@ -159,6 +160,32 @@ try {
   const routes = login
     ? ["Sign in", "Forgot password"]
     : await page.locator("nav a span").allTextContents();
+  if (!login && !baseline) {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await page.locator(".spark svg").first().waitFor();
+    for (let i = 0; i < 6; i++) {
+      await btn("Toggle sidebar").click();
+      const overflow = await page.evaluate(async () => {
+        const start = performance.now();
+        let worst = 0;
+        do {
+          await new Promise((r) => requestAnimationFrame(r));
+          const side = document.querySelector("aside").getBoundingClientRect();
+          const main = document.querySelector("main").getBoundingClientRect();
+          worst = Math.max(
+            worst,
+            Math.abs(side.right - main.left),
+            document.documentElement.scrollWidth - innerWidth,
+          );
+        } while (performance.now() - start < 300);
+        return worst;
+      });
+      assert.ok(
+        overflow < 2,
+        "Sidebar transition overflowed by " + overflow + "px",
+      );
+    }
+  }
   await page.addStyleTag({
     content:
       "*{transition-duration:0s!important;animation-duration:0s!important}",
