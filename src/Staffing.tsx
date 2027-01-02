@@ -1059,7 +1059,7 @@ export function WorkSchedules() {
                   <small>
                     {name(db.staff, e.actor)} · {e.reason}
                   </small>
-                  {editable && (
+                  {editable && !e.leave_id && (
                     <Link
                       onClick={() =>
                         confirm("Make available?", "availability", {

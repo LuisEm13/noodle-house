@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { ShiftRequests } from "./ShiftRequests";
+import { LeaveRequests } from "./LeaveRequests";
 import {
   day,
   when,
   date,
   name,
   money,
+  paymentMethods,
   roles,
   error,
   sb,
@@ -33,7 +35,7 @@ export function shiftValues(r: Row) {
     opening: r.opening,
     cash_sales: r.cash,
     GCash: r.gcash,
-    Maya: r.maya,
+    ...(r.maya ? { Maya: r.maya } : {}),
     cash_in: r.cash_in,
     cash_out: r.cash_out,
     cash_refunds: r.refunds,
@@ -86,7 +88,7 @@ function Settings() {
       <section className="panel">
         <h2>Accepted payments</h2>
         <div className="actions mt-4">
-          {["Cash", "GCash", "Maya"].map((m) => (
+          {paymentMethods.map((m) => (
             <label className="check" key={m}>
               <input
                 type="checkbox"
@@ -498,6 +500,7 @@ export default function Team() {
   } else if (page === "Attendance") return <Attendance />;
   else if (page === "Work Schedules") return <WorkSchedules />;
   else if (page === "Shift Requests") return <ShiftRequests />;
+  else if (page === "Leave Requests") return <LeaveRequests />;
   else if (page === "Daily Operations") return <DailyOperations />;
   else if (page === "Inventory") return <StockMonitor />;
   return (

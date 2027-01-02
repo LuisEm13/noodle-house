@@ -9,6 +9,7 @@ export type Data = {
   previous: Row;
   closing: Row;
   pendingChanges?: number;
+  pendingLeave?: number;
   demoPeople?: Row[];
 } & Record<
   | "daily"
@@ -33,6 +34,7 @@ export type Data = {
   | "unavailable"
   | "rosterHistory"
   | "shiftChanges"
+  | "leaveRequests"
   | "shiftNotices"
   | "changeDays"
   | "shifts"
@@ -47,7 +49,8 @@ export const demo = hostedDemo || (import.meta.env.DEV && !url && !key);
 export const invited = location.hash.includes("type=invite");
 export const sb = url && key ? createClient(url, key) : null;
 export const roles = ["Staff", "Trainee", "Manager", "Owner"];
-export const methods = ["Cash", "GCash", "Maya", "Bank"];
+export const paymentMethods = ["Cash", "GCash"];
+export const methods = [...paymentMethods, "Bank"];
 export const units = ["g", "kg", "ml", "L", "pcs", "packs", "boxes", "bottles"];
 export const money = (n = 0) =>
   "₱" +
@@ -177,6 +180,12 @@ export async function load(
   screen: string,
 ): Promise<Data> {
   const d = await rpc(role, { lo, hi, screen });
+  if (d.settings.methods) {
+    const enabled = d.settings.methods.filter((m: string) =>
+      paymentMethods.includes(m),
+    );
+    d.settings.methods = enabled.length ? enabled : ["Cash"];
+  }
   if (sb && d.me.data.photo?.startsWith("profiles/")) {
     const { data } = await sb.storage
       .from("nh-documents")
@@ -204,6 +213,7 @@ export async function load(
     "unavailable",
     "rosterHistory",
     "shiftChanges",
+    "leaveRequests",
     "shiftNotices",
     "changeDays",
     "audit",

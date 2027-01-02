@@ -28,6 +28,7 @@ import {
   BookOpen,
   ArrowLeftRight,
   CalendarClock,
+  CalendarOff,
   Truck,
   ShoppingCart,
   Trash2,
@@ -121,6 +122,7 @@ const groups: [string, [string, LucideIcon, string?][]][] = [
       ["Attendance", Clock, "All"],
       ["Work Schedules", CalendarRange, "All"],
       ["Shift Requests", CalendarClock, "Staff"],
+      ["Leave Requests", CalendarOff, "All"],
       ["Employee Activity", Activity],
     ],
   ],
@@ -442,6 +444,9 @@ function App() {
       ["Confirmed", "Preparing", "Ready"].includes(o.status),
     );
   const alerts = [
+    ...(manage && db.pendingLeave
+      ? [["Leave requests", db.pendingLeave + " pending", "Leave Requests"]]
+      : []),
     ...(manage && db.pendingChanges
       ? [["Shift requests", db.pendingChanges + " pending", "Shift Requests"]]
       : []),
@@ -474,6 +479,7 @@ function App() {
         "Daily Operations",
         "Work Schedules",
         "Shift Requests",
+        "Leave Requests",
       ].includes(page);
   const Page = dashboard
     ? Dashboard
@@ -495,6 +501,7 @@ function App() {
               "Attendance",
               "Work Schedules",
               "Shift Requests",
+              "Leave Requests",
               "Employees",
               "Daily Operations",
             ].includes(page) ||

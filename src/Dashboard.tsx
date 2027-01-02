@@ -105,11 +105,13 @@ export default function Dashboard() {
       ),
     };
   });
-  const payments = ["Cash", "GCash", "Maya"].map((n, i) => ({
-    name: n,
-    value: s[n.toLowerCase()],
-    color: colors[i],
-  }));
+  const payments = ["Cash", "GCash", ...(s.maya ? ["Maya"] : [])].map(
+    (n, i) => ({
+      name: n,
+      value: s[n.toLowerCase()],
+      color: colors[i],
+    }),
+  );
   const collected = sum(payments, (x) => x.value);
   const low = db.ingredients.filter((x) => x.active && x.stock <= x.minimum);
   const cards = [
@@ -136,7 +138,7 @@ export default function Dashboard() {
         outstanding: s.outstanding,
         cash: s.cash,
         GCash: s.gcash,
-        Maya: s.maya,
+        ...(s.maya ? { Maya: s.maya } : {}),
         inventory_value: sum(db.ingredients, (i) => i.stock * i.cost),
         low_stock: String(low.length),
       }}
@@ -145,6 +147,14 @@ export default function Dashboard() {
   return (
     <>
       <TodayTeam />
+      {!!db.pendingLeave && (
+        <section className="panel row flex-wrap gap-2 mb-4">
+          <h2>
+            Pending leave requests <Tag>{db.pendingLeave}</Tag>
+          </h2>
+          <View page="Leave Requests" />
+        </section>
+      )}
       <ShiftRequests dashboard />
       <div className="stats">
         {cards.map(([title, key, Icon, color]) => {

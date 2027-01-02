@@ -64,7 +64,7 @@ begin
       insert into nh.history(ticket,status,actor,created_at) values(tid,st,cashier,ts);
 
       -- Imported example receipts only. Interactive GCash checkouts still require a photo.
-      m := case when z in (3,7) then 'GCash' when z=5 and d%2=0 then 'Maya' else 'Cash' end;
+      m := case when z in (3,7) then 'GCash' else 'Cash' end;
       insert into nh.payments(number,method,amount,tendered,actor,shift,created_at,reference)
         values('TX-'||nextval('nh.transaction_no'),m,amount,
           case when m='Cash' then ceil(amount/50)*50 else amount end,cashier,sid,ts,

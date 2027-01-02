@@ -783,7 +783,9 @@ export default function Manage() {
       <>
         <Totals
           values={Object.fromEntries(
-            methods.map((m) => [m, db.closing.balances?.[m] || 0]),
+            [...methods, ...(db.closing.balances?.Maya ? ["Maya"] : [])].map(
+              (m) => [m, db.closing.balances?.[m] || 0],
+            ),
           )}
         />
         {add("Record funds", () =>

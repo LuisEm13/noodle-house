@@ -133,7 +133,7 @@ function Closing() {
           outstanding: s.outstanding,
           cash: s.cash,
           GCash: s.gcash,
-          Maya: s.maya,
+          ...(s.maya ? { Maya: s.maya } : {}),
         }}
         raw={raw}
       />

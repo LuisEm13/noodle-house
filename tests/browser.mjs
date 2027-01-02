@@ -278,7 +278,10 @@ try {
   await btn("Checkout ₱125.00").click();
   const method = form.getByLabel("Method", { exact: true }).first();
   const confirm = btn("Confirm payment");
-  await method.selectOption("Maya");
+  assert.deepEqual(
+    await method.locator('option:not([value=""])').allTextContents(),
+    ["Cash", "GCash"],
+  );
   assert.equal(await btn("Open camera").count(), 0);
   await method.selectOption("Cash");
   await form.getByLabel("Apply to order").fill("75");

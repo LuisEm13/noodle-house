@@ -207,7 +207,7 @@ export function Payment({
                     method:
                       db.settings.methods.find(
                         (m: string) => m !== p[0].method,
-                      ) || "Cash",
+                      ) || db.settings.methods[0],
                     amount: rest,
                   },
                 ])

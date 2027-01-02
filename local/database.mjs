@@ -42,6 +42,13 @@ export async function setup(snapshot) {
       );
     // The browser worker also upgrades old sample hours when opening a saved demo.
     await db.exec(read("local/demo-shift-hours.sql"));
+    if (
+      !(await db.query("select to_regclass('nh.leave_requests') as n")).rows[0]
+        .n
+    )
+      await db.transaction((tx) =>
+        tx.exec(read("supabase/migrations/20270102000100_leave_payments.sql")),
+      );
     await db.exec(timeInSchema);
     return db;
   }
