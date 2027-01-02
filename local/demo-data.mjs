@@ -12,6 +12,15 @@ export const localStorageSchema = `
  grant select,insert on storage.objects to authenticated;
  alter table storage.objects enable row level security;`;
 
+// Keep demo photos out of attendance exports, audit snapshots and command logs.
+export const timeInSchema = `
+ create table if not exists nh.time_in_photos(
+   attendance uuid primary key references nh.attendance(id),
+   content bytea not null check(octet_length(content) between 1 and 3000000)
+ );
+ alter table nh.time_in_photos enable row level security;
+ revoke all on nh.time_in_photos from public, anon, authenticated;`;
+
 export async function createExample(tx, migrations) {
   await tx.exec(`create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key,email text);
  create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;`);
@@ -80,11 +89,12 @@ export async function call(
   hi = null,
   key = crypto.randomUUID(),
   screen = "Full",
+  timeInBytes,
 ) {
   return db.transaction(async (tx) => {
     await tx.query("select set_config('request.jwt.claim.sub',$1,true)", [id]);
     await tx.exec("set local role authenticated");
-    return (
+    const result = (
       await tx.query(
         p
           ? "select public.nh_write($1,$2) result"
@@ -94,12 +104,39 @@ export async function call(
         p ? [key, JSON.stringify(p)] : lo ? [lo, hi, screen] : [],
       )
     ).rows[0].result;
+    if (timeInBytes) {
+      // Save the photo and punch together. Retries preserve the original photo.
+      await tx.exec("set local role none");
+      await tx.query(
+        "insert into nh.time_in_photos(attendance,content) values($1,$2) on conflict (attendance) do nothing",
+        [result, timeInBytes],
+      );
+    }
+    return result;
   });
 }
 
 export async function runExample(db, payload, validatePhoto) {
   const { role, command, lo, hi, key, screen, proof } = payload;
   const id = await user(db, role);
+  if (payload.attendancePhotoId) {
+    const { rows } = await db.query(
+      `select replace(encode(f.content,'base64'),chr(10),'') photo
+       from nh.time_in_photos f join nh.attendance a on a.id=f.attendance
+       where f.attendance=$1 and (a.actor=$2 or exists(
+         select from nh.staff where id=$2 and active and role in ('Owner','Manager')
+       ))`,
+      [payload.attendancePhotoId, id],
+    );
+    if (!rows.length) throw Error("Time-in photo unavailable.");
+    return rows[0].photo;
+  }
+  let timeInBytes;
+  if (command?.op === "clock_in") {
+    if (!payload.timeInPhoto || typeof payload.timeInPhoto !== "string")
+      throw Error("Take a photo to time in.");
+    timeInBytes = await validatePhoto(payload.timeInPhoto);
+  }
   if (
     command?.op === "employee" &&
     !command.id &&
@@ -114,12 +151,21 @@ export async function runExample(db, payload, validatePhoto) {
     ]);
   const result = proof
     ? await storeProof(db, id, proof, validatePhoto)
-    : await call(db, id, command, lo, hi, key, screen);
-  if (!proof && !command)
+    : await call(db, id, command, lo, hi, key, screen, timeInBytes);
+  if (!proof && !command) {
+    if (result.attendance?.length) {
+      const { rows } = await db.query(
+        "select attendance from nh.time_in_photos where attendance=any($1::uuid[])",
+        [result.attendance.map((a) => a.id)],
+      );
+      const saved = new Set(rows.map((r) => r.attendance));
+      for (const a of result.attendance) a.hasPhoto = saved.has(a.id);
+    }
     result.demoPeople = (
       await db.query(
         "select id,name,role from nh.staff where active order by role,name",
       )
     ).rows;
+  }
   return result;
 }

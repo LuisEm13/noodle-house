@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import { testShiftRequests } from "./shift-browser.mjs";
+import { testTimeIn } from "./time-in-browser.mjs";
 import { mkdirSync, readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 mkdirSync("test-results", { recursive: true });
@@ -209,7 +210,7 @@ try {
     .getByRole("heading", { name: "Attendance", exact: true })
     .waitFor();
   assert.equal(await page.locator("nav").getByText("Point of Sale").count(), 0);
-  await btn("Time in").click();
+  await testTimeIn(page, shot);
   await btn("Time out").click();
   await form.getByRole("button", { name: "Save" }).click();
   await form.waitFor({ state: "detached" });

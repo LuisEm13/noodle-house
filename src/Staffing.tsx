@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PhotoCapture, Preview } from "./PhotoCapture";
 import {
   CalendarDays,
   ChevronLeft,
@@ -10,6 +11,8 @@ import {
 } from "lucide-react";
 import {
   useShop,
+  demo,
+  downloadTimeInPhoto,
   day,
   time,
   date,
@@ -333,9 +336,63 @@ function correctionForm(s?: Row, a?: Row): FormSpec {
   };
 }
 
+function VerifyTimeIn({ close }: { close: () => void }) {
+  const { db, run, busy } = useShop();
+  const [photo, setPhoto] = useState<Blob>();
+  const assigned = slots(db, day()).find((s) => s.actor === db.me.id);
+  async function confirm() {
+    if (!photo || busy) return;
+    try {
+      await run({ op: "clock_in", selfie: photo }, "Time in recorded");
+      close();
+    } catch (e) {
+      error(e);
+    }
+  }
+  return (
+    <Modal
+      title="Verify time in"
+      close={() => {
+        if (!busy) close();
+      }}
+    >
+      <strong>{db.me.name}</strong>
+      <div>
+        {date(day())}
+        {assigned && " · " + shiftTime(assigned)}
+      </div>
+      <fieldset disabled={busy}>
+        <PhotoCapture selfie photo={photo} setPhoto={setPhoto} />
+      </fieldset>
+      <p className="my-3 text-sm">
+        Use a sample photo. Anyone who switches to a manager role in this demo
+        can view it.
+      </p>
+      <div className="row">
+        <B variant="ghost" disabled={busy} onClick={close}>
+          Cancel
+        </B>
+        <B disabled={!photo || busy} onClick={confirm}>
+          Confirm time in
+        </B>
+      </div>
+    </Modal>
+  );
+}
+
 export function Attendance() {
   const { db, run, manage, inRange, busy } = useShop(),
     { open, form } = useForms();
+  const [verify, setVerify] = useState(false);
+  const [saved, setSaved] = useState<{ photo: Blob; punch: Row }>();
+  async function viewPhoto(punch: Row) {
+    try {
+      const photo = await downloadTimeInPhoto(db.me.id, punch.id);
+      setSaved({ photo, punch });
+    } catch (e) {
+      error(e);
+    }
+  }
   const me = db.me.id,
     active = db.attendance.find((a) => a.actor === me && !a.finished);
   const assigned = slots(db, day()).find((s) => s.actor === me);
@@ -384,7 +441,9 @@ export function Attendance() {
               disabled={
                 busy || (!manage && (!assigned || !!assigned.absence || done))
               }
-              onClick={() => run({ op: "clock_in" }).catch(error)}
+              onClick={() =>
+                demo ? setVerify(true) : run({ op: "clock_in" }).catch(error)
+              }
             >
               Time in
             </B>
@@ -412,27 +471,47 @@ export function Attendance() {
             r.a?.finished ? overtime(r.a, db.settings.hours) + " h" : "—",
         }}
         actions={
-          manage
-            ? (r) =>
-                r.s?.retired ? null : r.a ? (
-                  <Link onClick={() => open(correctionForm(r.s, r.a))}>
-                    Correct
-                  </Link>
-                ) : (
-                  <>
-                    {!r.s.absence && r.s.work_day <= day() && (
-                      <Link onClick={() => open(correctionForm(r.s))}>
-                        Add punch
-                      </Link>
-                    )}
-                    <Link onClick={() => open(absenceForm(r.s, db))}>
-                      {r.s.absence ? "Edit absence" : "Absence"}
+          manage || rows.some((r) => r.a?.hasPhoto)
+            ? (r) => (
+                <>
+                  {r.a?.hasPhoto && (
+                    <Link onClick={() => void viewPhoto(r.a)}>
+                      View time-in photo
                     </Link>
-                  </>
-                )
+                  )}
+                  {manage &&
+                    !r.s?.retired &&
+                    (r.a ? (
+                      <Link onClick={() => open(correctionForm(r.s, r.a))}>
+                        Correct
+                      </Link>
+                    ) : (
+                      <>
+                        {!r.s.absence && r.s.work_day <= day() && (
+                          <Link onClick={() => open(correctionForm(r.s))}>
+                            Add punch
+                          </Link>
+                        )}
+                        <Link onClick={() => open(absenceForm(r.s, db))}>
+                          {r.s.absence ? "Edit absence" : "Absence"}
+                        </Link>
+                      </>
+                    ))}
+                </>
+              )
             : undefined
         }
       />
+      {verify && !active && (
+        <VerifyTimeIn key={me} close={() => setVerify(false)} />
+      )}
+      {saved && (
+        <Modal title="Time-in photo" close={() => setSaved(undefined)}>
+          <strong>{name(db.staff, saved.punch.actor)}</strong>
+          <div>{when(saved.punch.created_at)}</div>
+          <Preview photo={saved.photo} alt="Saved time-in photo" />
+        </Modal>
+      )}
       {form}
     </>
   );

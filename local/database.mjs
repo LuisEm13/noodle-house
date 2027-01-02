@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { readFileSync, readdirSync } from "node:fs";
 import {
   localStorageSchema,
+  timeInSchema,
   createExample,
   user,
   call,
@@ -41,6 +42,7 @@ export async function setup(snapshot) {
       );
     // The browser worker also upgrades old sample hours when opening a saved demo.
     await db.exec(read("local/demo-shift-hours.sql"));
+    await db.exec(timeInSchema);
     return db;
   }
   const migrations = readdirSync("supabase/migrations")
@@ -48,6 +50,7 @@ export async function setup(snapshot) {
     .sort()
     .map((name) => read("supabase/migrations/" + name));
   await db.transaction((tx) => createExample(tx, migrations));
+  await db.exec(timeInSchema);
   return db;
 }
 async function validatePhoto(photo) {

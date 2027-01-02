@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { Camera, ImagePlus, RotateCcw } from "lucide-react";
 import { downloadProof, error, useShop } from "./lib";
 import { B } from "./ui";
+import "./photo.css";
 
 function requestCamera(facingMode: ConstrainDOMString) {
   return navigator.mediaDevices.getUserMedia({
@@ -14,13 +15,13 @@ function requestCamera(facingMode: ConstrainDOMString) {
   });
 }
 
-async function jpeg(source: HTMLVideoElement | ImageBitmap) {
+async function jpeg(source: HTMLVideoElement | ImageBitmap, maxEdge: number) {
   const w =
     source instanceof HTMLVideoElement ? source.videoWidth : source.width;
   const h =
     source instanceof HTMLVideoElement ? source.videoHeight : source.height;
   if (!w || !h) throw Error("Wait for the camera to focus.");
-  const scale = Math.min(1, 1800 / Math.max(w, h));
+  const scale = Math.min(1, maxEdge / Math.max(w, h));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
@@ -38,7 +39,7 @@ async function jpeg(source: HTMLVideoElement | ImageBitmap) {
   return photo;
 }
 
-function Preview({ photo, alt }: { photo: Blob; alt: string }) {
+export function Preview({ photo, alt }: { photo: Blob; alt: string }) {
   const [url, setUrl] = useState("");
   useEffect(() => {
     const src = URL.createObjectURL(photo);
@@ -48,14 +49,16 @@ function Preview({ photo, alt }: { photo: Blob; alt: string }) {
   return url ? <img className="proofPhoto" src={url} alt={alt} /> : null;
 }
 
-export function GcashProof({
+export function PhotoCapture({
   photo,
   setPhoto,
+  selfie = false,
 }: {
   photo?: Blob;
   setPhoto: (photo?: Blob) => void;
+  selfie?: boolean;
 }) {
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState(selfie);
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
   const [processing, setProcessing] = useState(false);
@@ -68,22 +71,31 @@ export function GcashProof({
     setReady(false);
     async function start() {
       try {
-        const media = await requestCamera({ exact: "environment" }).catch(
-          (err: DOMException) => {
-            // Fall back on front-only devices without retrying denied access.
-            if (
-              disposed ||
-              !["OverconstrainedError", "NotFoundError"].includes(err.name)
-            )
-              throw err;
-            return requestCamera({ ideal: "environment" });
-          },
-        );
+        const media = selfie
+          ? await requestCamera({ ideal: "user" })
+          : await requestCamera({ exact: "environment" }).catch(
+              (err: DOMException) => {
+                // Fall back on front-only devices without retrying denied access.
+                if (
+                  disposed ||
+                  !["OverconstrainedError", "NotFoundError"].includes(err.name)
+                )
+                  throw err;
+                return requestCamera({ ideal: "environment" });
+              },
+            );
         if (disposed || !video.current) {
           media.getTracks().forEach((t) => t.stop());
           return;
         }
         stream = media;
+        media.getVideoTracks()[0].onended = () => {
+          if (!disposed) {
+            setReady(false);
+            setCamera(false);
+            setFallback(true);
+          }
+        };
         video.current.srcObject = stream;
         await video.current.play();
         if (!disposed) setFallback(false);
@@ -99,7 +111,7 @@ export function GcashProof({
       disposed = true;
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [camera]);
+  }, [camera, selfie]);
 
   const capture = async (file?: File) => {
     setProcessing(true);
@@ -115,7 +127,9 @@ export function GcashProof({
       }
       const source = bitmap ?? video.current;
       if (!source) throw Error("Camera unavailable.");
-      setPhoto(await jpeg(source));
+      if (!file && video.current && video.current.readyState < 2)
+        throw Error("Wait for the camera to start.");
+      setPhoto(await jpeg(source, selfie ? 800 : 1800));
       setCamera(false);
     } catch (e) {
       error(e);
@@ -127,12 +141,15 @@ export function GcashProof({
   return (
     <div className="proofBox">
       <div className="row">
-        <strong>GCash proof photo</strong>
+        <strong>{selfie ? "Time-in photo" : "GCash proof photo"}</strong>
         <small>{photo ? "Attached" : "Required"}</small>
       </div>
       {photo ? (
         <>
-          <Preview photo={photo} alt="GCash proof preview" />
+          <Preview
+            photo={photo}
+            alt={selfie ? "Time-in photo preview" : "GCash proof preview"}
+          />
           <div className="row">
             <B
               type="button"
@@ -145,21 +162,25 @@ export function GcashProof({
               <RotateCcw />
               Retake
             </B>
-            <B type="button" variant="ghost" onClick={() => setPhoto()}>
-              Remove photo
-            </B>
+            {!selfie && (
+              <B type="button" variant="ghost" onClick={() => setPhoto()}>
+                Remove photo
+              </B>
+            )}
           </div>
         </>
       ) : (
         <>
           <p>
-            Photograph the payment confirmation. Include the amount and
-            reference. Keep PINs and balances out of frame.
+            {selfie
+              ? "Take a selfie or a sample photo for this demo."
+              : "Photograph the payment confirmation. Include the amount and reference. Keep PINs and balances out of frame."}
           </p>
           {camera ? (
             <>
               <video
                 ref={video}
+                style={selfie ? { transform: "scaleX(-1)" } : undefined}
                 autoPlay
                 muted
                 playsInline
@@ -172,7 +193,7 @@ export function GcashProof({
                   variant="outline"
                   onClick={() => setCamera(false)}
                 >
-                  Cancel
+                  {selfie ? "Stop camera" : "Cancel"}
                 </B>
                 <B
                   type="button"
@@ -188,8 +209,9 @@ export function GcashProof({
             <>
               {fallback && (
                 <p role="status">
-                  Camera unavailable. Allow camera access or attach a photo from
-                  this device.
+                  {selfie
+                    ? "Camera access is required to time in. Allow access and retry."
+                    : "Camera unavailable. Allow camera access or attach a photo from this device."}
                 </p>
               )}
               <div className="flex gap-2 flex-wrap">
@@ -203,7 +225,7 @@ export function GcashProof({
                   <Camera />
                   {fallback ? "Retry camera" : "Open camera"}
                 </B>
-                {fallback && (
+                {!selfie && fallback && (
                   <B
                     type="button"
                     className="flex-1"
@@ -216,19 +238,21 @@ export function GcashProof({
                   </B>
                 )}
               </div>
-              <input
-                ref={picker}
-                style={{ display: "none" }}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                aria-label="GCash proof file"
-                capture="environment"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = "";
-                  if (file) void capture(file);
-                }}
-              />
+              {!selfie && (
+                <input
+                  ref={picker}
+                  style={{ display: "none" }}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  aria-label="GCash proof file"
+                  capture="environment"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void capture(file);
+                  }}
+                />
+              )}
             </>
           )}
         </>

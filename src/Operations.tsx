@@ -43,7 +43,7 @@ import {
   type Field,
 } from "./ui";
 import "./orders.css";
-import { GcashProof, ProofViewer } from "./GcashProof";
+import { PhotoCapture, ProofViewer } from "./PhotoCapture";
 export const customerFields: Field[] = [
   ["name", "Full name"],
   ["contact", "Phone", "tel", true],
@@ -166,7 +166,7 @@ export function Payment({
                   }
                 />
                 {j.method === "GCash" && (
-                  <GcashProof
+                  <PhotoCapture
                     photo={j.photo}
                     setPhoto={(photo) =>
                       set((rows) =>

@@ -93,29 +93,6 @@
   padding: 13px 0;
   border-top: 1px solid var(--line);
 }
-.proofBox {
-  margin-top: 16px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  background: var(--base);
-  border-radius: 12px;
-}
-.proofBox p {
-  margin: 6px 0 12px;
-}
-.proofBox video,
-.proofPhoto {
-  display: block;
-  width: 100%;
-  max-height: 37dvh;
-  object-fit: contain;
-  margin: 12px 0;
-  border-radius: 8px;
-  background: #181716;
-}
-.pair .proofPhoto {
-  max-height: 65dvh;
-}
 .cartLine .row + .row,
 .cartLine small + .row {
   margin-top: 9px;

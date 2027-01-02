@@ -215,7 +215,7 @@ export async function load(
     d[key] ??= [];
   return d;
 }
-export async function write(role: string, command: Row) {
+export async function write(role: string, { selfie, ...command }: Row) {
   const raw = JSON.stringify(command),
     last = sessionStorage.getItem("retry");
   const key =
@@ -229,7 +229,11 @@ export async function write(role: string, command: Row) {
     });
     if (error) throw error;
   }
-  const result = await rpc(role, { command, key });
+  const timeInPhoto =
+    demo && command.op === "clock_in" && selfie
+      ? await encodePhoto(selfie)
+      : undefined;
+  const result = await rpc(role, { command, key, timeInPhoto });
   sessionStorage.removeItem("retry");
   if (demo) {
     const bus = new BroadcastChannel("nh-local");
@@ -291,16 +295,28 @@ export async function attachment(path: string) {
   link.click();
 }
 const proofBucket = "nh-gcash-proofs";
+function encodePhoto(photo: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1]);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(photo);
+  });
+}
+function decodePhoto(encoded: string) {
+  return new Blob([Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))], {
+    type: "image/jpeg",
+  });
+}
+export async function downloadTimeInPhoto(
+  role: string,
+  attendancePhotoId: string,
+) {
+  if (!demo) throw Error("Time-in photo unavailable.");
+  return decodePhoto(await rpc(role, { attendancePhotoId }));
+}
 export async function uploadProof(role: string, photo: Blob): Promise<string> {
-  if (demo) {
-    const data = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result).split(",")[1]);
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(photo);
-    });
-    return rpc(role, { proof: { photo: data } });
-  }
+  if (demo) return rpc(role, { proof: { photo: await encodePhoto(photo) } });
   if (!sb) throw Error("Storage is unavailable.");
   const { data, error } = await sb.storage
     .from(proofBucket)
@@ -315,9 +331,7 @@ export async function uploadProof(role: string, photo: Blob): Promise<string> {
 export async function downloadProof(role: string, path: string): Promise<Blob> {
   if (demo) {
     const encoded = await rpc(role, { proof: { path } });
-    return new Blob([Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0))], {
-      type: "image/jpeg",
-    });
+    return decodePhoto(encoded);
   }
   if (!sb) throw Error("Storage is unavailable.");
   const { data, error } = await sb.storage.from(proofBucket).download(path);

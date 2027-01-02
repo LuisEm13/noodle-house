@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import { worker } from "@electric-sql/pglite/worker";
-import { createExample } from "../local/demo-data.mjs";
+import { createExample, timeInSchema } from "../local/demo-data.mjs";
 import menu from "../supabase/sample-menu.sql?raw";
 import examples from "../local/example.sql?raw";
 import roster from "../local/roster.sql?raw";
@@ -42,6 +42,7 @@ worker({
     )
       await db.transaction((tx) => tx.exec(shiftChanges));
     await db.exec(demoShiftHours);
+    await db.exec(timeInSchema);
     return db;
   },
 });
