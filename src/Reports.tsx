@@ -462,19 +462,49 @@ export default function Reports() {
       {report.rows.length > 0 && report.money !== undefined && (
         <section className="panel mb-5">
           <h2>{title}</h2>
-          <div className="h-64 mt-4 text-xs">
+          <div className="reportPlot h-64 mt-4 text-xs">
             <ResponsiveContainer>
-              <BarChart data={report.rows.slice(0, 20)}>
+              <BarChart
+                data={report.rows.slice(0, 20)}
+                margin={{ top: 10, right: 12, bottom: 4, left: 0 }}
+              >
                 <CartesianGrid vertical={false} stroke="var(--line)" />
-                <XAxis dataKey="name" axisLine={false} tickLine={false} />
-                <YAxis axisLine={false} tickLine={false} />
+                <XAxis
+                  dataKey="name"
+                  axisLine={false}
+                  tickLine={false}
+                  minTickGap={12}
+                  tickMargin={8}
+                  tickFormatter={(v) =>
+                    String(v).length > 20
+                      ? String(v).slice(0, 19) + "…"
+                      : String(v)
+                  }
+                />
+                <YAxis
+                  width="auto"
+                  axisLine={false}
+                  tickLine={false}
+                  tickMargin={6}
+                  tickFormatter={(v) =>
+                    Number(v).toLocaleString("en", {
+                      notation: "compact",
+                      maximumFractionDigits: 2,
+                    })
+                  }
+                />
                 <Tooltip
                   formatter={(x) =>
                     report.money ? money(Number(x)) : Number(x)
                   }
                   contentStyle={{ background: "var(--card)" }}
                 />
-                <Bar dataKey="value" fill="#ce2218" radius={[6, 6, 0, 0]} />
+                <Bar
+                  dataKey="value"
+                  fill="#ce2218"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={96}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

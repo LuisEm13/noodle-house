@@ -482,6 +482,18 @@ function POS() {
           ))}
         </div>
         {!menu.length && <Empty text="No matching products" />}
+        {items.length > 0 && (
+          <B
+            className="mobileCart"
+            onClick={() =>
+              document
+                .querySelector(".cart")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          >
+            View order · {money(total)}
+          </B>
+        )}
       </section>
       <form
         className="panel cart"
@@ -623,18 +635,6 @@ function POS() {
           </B>
         </footer>
       </form>
-      {items.length > 0 && (
-        <B
-          className="mobileCart"
-          onClick={() =>
-            document
-              .querySelector(".cart")
-              ?.scrollIntoView({ behavior: "smooth" })
-          }
-        >
-          View order · {money(total)}
-        </B>
-      )}
       {modal === "clear" && (
         <Modal title="Clear current order?" close={() => show("")}>
           <footer>

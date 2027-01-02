@@ -21,3 +21,17 @@
 .pair .proofPhoto {
   max-height: 65dvh;
 }
+.proofBox .row {
+  gap: 8px;
+}
+.proofBox .row .btn {
+  flex: 1 1 auto;
+}
+@media (max-width: 374px) {
+  .proofBox {
+    padding: 10px;
+  }
+  .proofBox .row .btn {
+    padding-inline: 8px;
+  }
+}

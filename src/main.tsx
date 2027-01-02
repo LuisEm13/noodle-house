@@ -255,7 +255,43 @@ function App() {
     [fly, show] = useState(""),
     [dark, theme] = useState(localStorage.theme === "dark"),
     [small, collapse] = useState(false),
-    [mobile, menu] = useState(false);
+    [mobile, menu] = useState(false),
+    [drawer, setDrawer] = useState(
+      () => matchMedia("(width < 1024px)").matches,
+    ),
+    [tip, setTip] = useState<{ label: string; top: number }>();
+  const toggle = useRef<HTMLButtonElement>(null);
+  const closeDrawer = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const query = matchMedia("(width < 1024px)");
+    const resize = () => {
+      setDrawer(query.matches);
+      menu(false);
+      setTip(undefined);
+    };
+    query.addEventListener("change", resize);
+    return () => query.removeEventListener("change", resize);
+  }, []);
+  useEffect(() => {
+    if (!mobile) return;
+    closeDrawer.current?.focus();
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") menu(false);
+    };
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("keydown", escape);
+      toggle.current?.focus({ preventScroll: true });
+    };
+  }, [mobile]);
+  function navTip(el: HTMLElement, label: string) {
+    if (!small || drawer) return;
+    const box = el.getBoundingClientRect();
+    setTip({
+      label,
+      top: Math.max(22, Math.min(innerHeight - 22, box.top + box.height / 2)),
+    });
+  }
   const [lo, hi] =
     route === "Work Schedules"
       ? [scheduleDate, scheduleDate]
@@ -528,22 +564,34 @@ function App() {
     >
       <div
         className={"app " + (small ? "narrow " : "") + (mobile ? "mobile" : "")}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setTip(undefined);
+        }}
       >
         {mobile && (
           <button
             className="scrim"
+            tabIndex={-1}
             aria-label="Close menu"
             onClick={() => menu(false)}
           />
         )}
-        <aside>
+        <aside
+          id="navigation"
+          aria-label="Main navigation"
+          inert={drawer && !mobile}
+        >
           <div className="brand">
             <img src={settings.logo} alt="Noodle House" />
-            <button aria-label="Close navigation" onClick={() => menu(false)}>
+            <button
+              ref={closeDrawer}
+              aria-label="Close navigation"
+              onClick={() => menu(false)}
+            >
               <X />
             </button>
           </div>
-          <nav>
+          <nav onScroll={() => setTip(undefined)}>
             {visible.map(({ g, items }) => (
               <div key={g}>
                 <h4>{g}</h4>
@@ -552,8 +600,16 @@ function App() {
                     key={n}
                     className={page === n ? "active" : ""}
                     href={"#" + n}
-                    title={n}
-                    onClick={() => menu(false)}
+                    aria-label={n}
+                    aria-current={page === n ? "page" : undefined}
+                    onMouseEnter={(e) => navTip(e.currentTarget, n)}
+                    onMouseLeave={() => setTip(undefined)}
+                    onFocus={(e) => navTip(e.currentTarget, n)}
+                    onBlur={() => setTip(undefined)}
+                    onClick={() => {
+                      menu(false);
+                      setTip(undefined);
+                    }}
                   >
                     <Icon />
                     <span>{n}</span>
@@ -568,7 +624,7 @@ function App() {
               </div>
             ))}
           </nav>
-          <div className="sidebarFoot">
+          <div className="sidebarFoot" onClick={() => menu(false)}>
             <button onClick={() => show("account")} title="Account">
               <Store />
               <span>
@@ -594,16 +650,28 @@ function App() {
             )}
           </div>
         </aside>
-        <main>
+        {small && !drawer && tip && (
+          <div
+            className="navTip noPrint"
+            role="tooltip"
+            style={{ top: tip.top }}
+          >
+            {tip.label}
+          </div>
+        )}
+        <main inert={mobile}>
           <header className="top noPrint">
             <button
               aria-label="Toggle sidebar"
+              ref={toggle}
+              aria-expanded={drawer ? mobile : !small}
+              aria-controls="navigation"
               className="toggle"
-              onClick={() =>
-                matchMedia("(max-width: 900px)").matches
-                  ? menu(!mobile)
-                  : collapse(!small)
-              }
+              onClick={() => {
+                setTip(undefined);
+                if (drawer) menu(!mobile);
+                else collapse(!small);
+              }}
             >
               <PanelLeft className="desktopIcon" />
               <MenuIcon className="mobileIcon" />
@@ -665,7 +733,7 @@ function App() {
           </header>
           <div className="content">
             {hostedDemo && (
-              <div className="noPrint mb-4 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-950">
+              <div className="demoNotice noPrint rounded-lg bg-amber-50 border border-amber-200 text-amber-950">
                 <strong>Demo only.</strong> Use sample details and photos.
                 Changes stay in this browser.
               </div>
@@ -779,7 +847,7 @@ function App() {
               }}
             >
               <strong>{n}</strong>
-              {s}
+              <span>{s}</span>
             </button>
           ))}
           {!alerts.length && <Empty text="You’re up to date" />}
@@ -793,7 +861,7 @@ function App() {
           {demo ? (
             <fieldset disabled={busy} className="min-w-0">
               <legend className="mb-2 font-semibold">Switch demo role</legend>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2">
                 {db.demoPeople?.map((r) => (
                   <B
                     key={r.id}
@@ -802,9 +870,9 @@ function App() {
                     onClick={() =>
                       me.id !== r.id ? changeRole(r.id) : show("")
                     }
-                    className="h-auto py-2 flex-col"
+                    className="h-auto py-2 flex-col min-w-0"
                   >
-                    <span>{r.name}</span>
+                    <span className="max-w-full">{r.name}</span>
                     <span className="text-xs font-normal">{r.role}</span>
                   </B>
                 ))}

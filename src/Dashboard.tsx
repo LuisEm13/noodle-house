@@ -216,7 +216,11 @@ export default function Dashboard() {
           <div className="row">
             <h2>Sales overview</h2>
             <label className="period">
-              <select value={period} onChange={(e) => select(e.target.value)}>
+              <select
+                aria-label="Sales period"
+                value={period}
+                onChange={(e) => select(e.target.value)}
+              >
                 {["Last 7 days", "Hourly", "Selected range"].map((x) => (
                   <option key={x}>{x}</option>
                 ))}
@@ -270,10 +274,14 @@ export default function Dashboard() {
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  width={56}
-                  tickMargin={10}
+                  width="auto"
+                  tickMargin={6}
                   tickFormatter={(v) =>
-                    "₱" + (v >= 1000 ? num(v / 1000) + "k" : v)
+                    "₱" +
+                    Number(v).toLocaleString("en", {
+                      notation: "compact",
+                      maximumFractionDigits: 1,
+                    })
                   }
                 />
                 <Tooltip

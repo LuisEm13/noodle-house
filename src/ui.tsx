@@ -188,7 +188,12 @@ export function Table({
           </div>
         </div>
       )}
-      <div className="scroller">
+      <div
+        className="scroller"
+        tabIndex={0}
+        role="region"
+        aria-label={(title || page) + " table"}
+      >
         <table>
           <thead>
             <tr>
@@ -214,6 +219,17 @@ export function Table({
                     (i < start || i >= start + 25 ? "printOnly" : "")
                   }
                   onClick={() => select?.(r)}
+                  tabIndex={select ? 0 : undefined}
+                  onKeyDown={(e) => {
+                    if (
+                      select &&
+                      e.currentTarget === e.target &&
+                      (e.key === "Enter" || e.key === " ")
+                    ) {
+                      e.preventDefault();
+                      select(r);
+                    }
+                  }}
                 >
                   {Object.values(cols).map((fn, j) => (
                     <td key={j}>{fn(r) ?? "—"}</td>
@@ -241,6 +257,7 @@ export function Table({
               variant="ghost"
               size="icon"
               disabled={!start}
+              aria-label="Previous page"
               onClick={() => setPos(start - 25)}
             >
               <ChevronLeft />
@@ -249,6 +266,7 @@ export function Table({
               variant="ghost"
               size="icon"
               disabled={start + 25 >= filtered.length}
+              aria-label="Next page"
               onClick={() => setPos(start + 25)}
             >
               <ChevronRight />

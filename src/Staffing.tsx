@@ -940,11 +940,12 @@ export function WorkSchedules() {
                 team = slots(db, dt).filter((s) => s.counted || !manage),
                 kind = roster(db, dt)?.kind;
               const absent = team.some((s) => s.absence);
-              const names = team.map((s) => name(db.staff, s.actor));
+              const names: string[] = team.map((s) => name(db.staff, s.actor));
               return (
                 <button
                   key={dt}
                   aria-label={dt}
+                  aria-description={names.join(", ") || kind}
                   title={names.join(", ")}
                   aria-pressed={dt === d}
                   className={dt === today ? "isToday" : ""}
@@ -952,11 +953,23 @@ export function WorkSchedules() {
                 >
                   <b>{i + 1}</b>
                   {kind === "Closed" ? (
-                    <span>Closed</span>
+                    <>
+                      <span className="longName">Closed</span>
+                      <span className="shortName">–</span>
+                    </>
                   ) : (
                     team.map((s, j) => (
                       <span className={s.absence ? "bad" : ""} key={s.id}>
-                        {names[j].split(" ")[0]}
+                        <span className="longName">
+                          {names[j].split(" ")[0]}
+                        </span>
+                        <span className="shortName">
+                          {names[j]
+                            .split(/\s+/)
+                            .slice(0, 2)
+                            .map((n) => n[0])
+                            .join("")}
+                        </span>
                       </span>
                     ))
                   )}
