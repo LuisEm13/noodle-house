@@ -51,7 +51,45 @@ try {
   await page.getByLabel("GCash", { exact: true }).waitFor();
   assert.equal(await page.getByText("Maya", { exact: true }).count(), 0);
   await nav("Point of Sale");
+  await btn("Takeout").waitFor();
+  assert.deepEqual(
+    await page.locator(".cart .chips button").allTextContents(),
+    ["Dine-in", "Takeout"],
+  );
+  await btn("Dine-in").click();
+  await btn("Takeout").click();
+  assert.doesNotMatch(await page.locator(".cart").innerText(), /delivery/i);
   await page.getByText("Pork Siomai Noodles", { exact: true }).first().click();
+  if (!live) {
+    // Simulate a cart saved by the previous demo in this isolated test tab.
+    const checkout = page.getByRole("button", { name: /^Checkout/ }).first();
+    const before = await checkout.innerText();
+    await page.evaluate(() => {
+      const key = Object.keys(sessionStorage).find((k) =>
+        k.startsWith("cart-"),
+      );
+      const cart = JSON.parse(sessionStorage.getItem(key));
+      cart.kind = "Delivery";
+      cart.details = {
+        name: "Jojo",
+        note: "Less sauce",
+        address: "Market",
+        fee: 50,
+      };
+      sessionStorage.setItem(key, JSON.stringify(cart));
+    });
+    await page.reload();
+    await page.getByText(/Choose Dine-in or Takeout/).waitFor();
+    assert.ok(await checkout.isDisabled());
+    assert.ok(await btn("Hold").isDisabled());
+    assert.equal(await page.getByLabel("Customer name").inputValue(), "Jojo");
+    assert.equal(
+      await page.getByPlaceholder("Order instructions").inputValue(),
+      "Less sauce",
+    );
+    await btn("Takeout").click();
+    assert.equal(await checkout.innerText(), before);
+  }
   await page
     .getByRole("button", { name: /^Checkout/ })
     .first()

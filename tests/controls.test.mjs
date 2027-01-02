@@ -142,20 +142,25 @@ test("Additional controls, reporting, and private Storage policy checks", async 
     { id: named, status: "Cancelled", reason: "Testing named walk-in" },
     mgr,
   );
-  await assert.rejects(run("sale", { ...dineIn, kind: "Delivery" }, cashier));
-  const draft = {
+  const legacy = {
     kind: "Delivery",
     details: { name: "Lisa", contact: "001", address: "Market", fee: 10 },
     lines: [{ product, qty: 1, price: 40, discount: 4 }],
   };
+  for (const op of ["sale", "hold"])
+    await assert.rejects(run(op, legacy, cashier), /Choose Dine-in or Takeout/);
+  const draft = { ...legacy, kind: "Takeout" };
   const hold = await run("hold", draft, cashier);
   assert.equal((await view()).ingredients[0].stock, 2000);
   const id = await run("sale", { ...draft, resume: hold }, cashier);
   await assert.rejects(run("sale", { ...draft, resume: hold }, cashier));
   const data = await view();
-  assert.equal(data.summary.net, 46);
+  assert.deepEqual(data.orders.find((o) => o.id === id).details, {
+    name: "Lisa",
+  });
+  assert.equal(data.summary.net, 36);
   assert.equal(data.summary.tax, 1.8);
-  assert.equal(data.summary.outstanding, 47.8);
+  assert.equal(data.summary.outstanding, 37.8);
   await run("product", {
     id: product,
     name: "New lemonade",

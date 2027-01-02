@@ -251,14 +251,13 @@ try {
   assert.equal(await page.locator("nav").getByText("Settings").count(), 0);
   await nav("Point of Sale");
   await page.getByText("Test noodles", { exact: true }).first().click();
-  await btn("Delivery").click();
+  assert.equal(await btn("Delivery").count(), 0);
+  await btn("Takeout").click();
   await customer.fill("Jojo Santos");
-  await page.getByLabel("Contact").fill("09123456789");
-  await page.getByLabel("Delivery address").fill("Market Street");
   await customer.fill("Jojo");
   assert.equal(
-    await page.getByLabel("Delivery address").inputValue(),
-    "Market Street",
+    await page.getByLabel(/Delivery address|Delivery fee/).count(),
+    0,
   );
   assert.equal(await page.getByRole("listbox").count(), 0);
   await btn("Dine-in").click();
@@ -361,6 +360,7 @@ try {
   await btn("Confirm payment").click();
   await btn("Print receipt").waitFor();
   await form.getByText("Lina", { exact: true }).waitFor();
+  assert.doesNotMatch(await form.innerText(), /delivery/i);
   await shot("receipt");
   await page.pdf({
     path: "test-results/receipt.pdf",
@@ -385,7 +385,7 @@ try {
   assert.match(await ticket.innerText(), /Dine-in/);
   assert.doesNotMatch(await ticket.innerText(), /Table|undefined|09123456789/);
   console.log(
-    "Free text, dine-in, delivery, GCash proof, denied-camera attachment, simulated camera, retakes and retrieval passed",
+    "Free text, dine-in, takeout, GCash proof, denied-camera attachment, simulated camera, retakes and retrieval passed",
   );
   // Recharts leaves an aria-hidden measurement span outside the app after
   // a dashboard visit. Check the entire application and any open dialogs.

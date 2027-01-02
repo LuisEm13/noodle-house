@@ -49,6 +49,13 @@ export async function setup(snapshot) {
       await db.transaction((tx) =>
         tx.exec(read("supabase/migrations/20270102000100_leave_payments.sql")),
       );
+    if (
+      !(await db.query("select to_regprocedure('nh.check_order_kind()') as n"))
+        .rows[0].n
+    )
+      await db.transaction((tx) =>
+        tx.exec(read("supabase/migrations/20270102000200_order_types.sql")),
+      );
     await db.exec(timeInSchema);
     return db;
   }

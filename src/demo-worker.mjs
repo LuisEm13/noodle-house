@@ -8,6 +8,7 @@ import demoShiftHours from "../local/demo-shift-hours.sql?raw";
 import staffing from "../supabase/migrations/20261226000700_staffing.sql?raw";
 import shiftChanges from "../supabase/migrations/20261226000800_shift_changes.sql?raw";
 import leavePayments from "../supabase/migrations/20270102000100_leave_payments.sql?raw";
+import orderTypes from "../supabase/migrations/20270102000200_order_types.sql?raw";
 
 const migrations = import.meta.glob("../supabase/migrations/*.sql", {
   eager: true,
@@ -48,6 +49,11 @@ worker({
         .n
     )
       await db.transaction((tx) => tx.exec(leavePayments));
+    if (
+      !(await db.query("select to_regprocedure('nh.check_order_kind()') as n"))
+        .rows[0].n
+    )
+      await db.transaction((tx) => tx.exec(orderTypes));
     await db.exec(timeInSchema);
     return db;
   },

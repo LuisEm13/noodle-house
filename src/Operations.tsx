@@ -90,8 +90,7 @@ export function Payment({
         if (payment.method === "GCash") {
           // Reuse the original path for a retry after an interrupted checkout.
           const path =
-            uploads.current.get(photo) ??
-            (await uploadProof(db.me.id, photo));
+            uploads.current.get(photo) ?? (await uploadProof(db.me.id, photo));
           uploads.current.set(photo, path);
           payment.proof = path;
         }
@@ -291,7 +290,7 @@ function Receipt({ o, close }: { o: Row; close: () => void }) {
         {pairs({
           subtotal: money(o.gross),
           discount: money(o.discount),
-          delivery: money(o.fee),
+          ...(o.fee ? { delivery: money(o.fee) } : {}),
           tax: money(o.tax),
           total: money(o.total),
         })}
@@ -330,6 +329,14 @@ function Receipt({ o, close }: { o: Row; close: () => void }) {
     </Modal>
   );
 }
+const orderKinds = ["Dine-in", "Takeout"];
+// A saved cart or held order may predate the current order types.
+function restoreOrder({ kind, details }: Row) {
+  return {
+    kind: orderKinds.includes(kind) ? kind : "",
+    details: { name: details?.name, note: details?.note },
+  };
+}
 function fresh() {
   return {
     lines: [],
@@ -346,9 +353,10 @@ function POS() {
     [modal, show] = useState(""),
     [edit, customize] = useState(-1);
   const key = "cart-" + db.me.id;
-  const [cart, set] = useState<Row>(
-    () => JSON.parse(sessionStorage.getItem(key) || "null") || fresh(),
-  );
+  const [cart, set] = useState<Row>(() => {
+    const saved = JSON.parse(sessionStorage.getItem(key) || "null");
+    return saved ? { ...saved, ...restoreOrder(saved) } : fresh();
+  });
   const patch = (v: Row) => {
     const next = { ...cart, ...v };
     set(next);
@@ -366,13 +374,7 @@ function POS() {
     db.customers.find((c) => c.id === cart.customer)?.name ??
     "";
   const changeCustomer = (value: string) => {
-    const details = { ...cart.details, name: value };
-    // Editing a previously linked draft turns it into a named walk-in.
-    if (cart.customer) {
-      delete details.contact;
-      delete details.address;
-    }
-    patch({ customer: "", details });
+    patch({ customer: "", details: { ...cart.details, name: value } });
   };
   const product = (id: string) => db.products.find((p) => p.id === id);
   const update = (i: number, v: Row) =>
@@ -405,11 +407,6 @@ function POS() {
     const details = {
       name: customerName.trim(),
       note: cart.details.note,
-      ...(cart.kind === "Delivery" && {
-        contact: cart.details.contact,
-        address: cart.details.address,
-        fee: cart.details.fee,
-      }),
     };
     const id = await run(
       { ...cart, details, op: hold ? "hold" : "sale", payments },
@@ -420,9 +417,9 @@ function POS() {
   };
   const gross = sum(items, (l) => l.price * l.qty),
     discount = sum(items, (l) => l.discount),
-    fee = cart.kind === "Delivery" ? Number(cart.details.fee || 0) : 0,
     tax = +(((gross - discount) * db.settings.tax) / 100).toFixed(2);
-  const total = +(gross - discount + fee + tax).toFixed(2);
+  const total = +(gross - discount + tax).toFixed(2);
+  const canOrder = !!cart.kind && items.length > 0 && !busy;
   const menu = db.products.filter(
     (p) =>
       p.active &&
@@ -490,7 +487,7 @@ function POS() {
         className="panel cart"
         onSubmit={(e) => {
           e.preventDefault();
-          show("pay");
+          if (canOrder && total > 0) show("pay");
         }}
       >
         <div className="row">
@@ -508,10 +505,11 @@ function POS() {
         </div>
         <small>Draft · {cart.token.slice(0, 8)}</small>
         <div className="chips">
-          {["Dine-in", "Takeout", "Delivery"].map((kind) => (
+          {orderKinds.map((kind) => (
             <button
               type="button"
               key={kind}
+              aria-pressed={kind === cart.kind}
               onClick={() => patch({ kind })}
               className={kind === cart.kind ? "selected" : ""}
             >
@@ -519,17 +517,15 @@ function POS() {
             </button>
           ))}
         </div>
+        {!cart.kind && (
+          <p role="status">Choose Dine-in or Takeout to continue this order.</p>
+        )}
         <div className="customerInput">
           <UserRound size={17} />
           <input
             aria-label="Customer name"
             autoComplete="off"
-            placeholder={
-              cart.kind === "Delivery"
-                ? "Customer name for delivery"
-                : "Customer name (optional)"
-            }
-            required={cart.kind === "Delivery"}
+            placeholder="Customer name (optional)"
             value={customerName}
             onChange={(e) => changeCustomer(e.target.value)}
             onKeyDown={(e) => {
@@ -547,17 +543,6 @@ function POS() {
             </button>
           )}
         </div>
-        {cart.kind === "Delivery" && (
-          <Fields
-            v={cart.details}
-            set={(details) => patch({ details })}
-            fields={[
-              ["contact", "Contact"],
-              ["address", "Delivery address", "textarea"],
-              ["fee", "Delivery fee", "number"],
-            ]}
-          />
-        )}
         {!items.length && (
           <div className="empty">
             <ShoppingBag className="mx-auto mb-3" />
@@ -618,7 +603,6 @@ function POS() {
         {pairs({
           subtotal: money(gross),
           discount: money(discount),
-          ...(fee ? { delivery: money(fee) } : {}),
           ...(tax ? { tax: money(tax) } : {}),
         })}
         <div className="row">
@@ -629,12 +613,12 @@ function POS() {
           <B
             type="button"
             variant="outline"
-            disabled={!items.length || busy}
+            disabled={!canOrder}
             onClick={() => save([], true).catch(error)}
           >
             Hold
           </B>
-          <B className="flex-1" disabled={!items.length || busy || total <= 0}>
+          <B className="flex-1" disabled={!canOrder || total <= 0}>
             Checkout {money(total)}
           </B>
         </footer>
@@ -691,9 +675,8 @@ function POS() {
                           discount,
                         }),
                       ),
-                      details: o.details,
+                      ...restoreOrder(o),
                       customer: o.customer || "",
-                      kind: o.kind,
                     });
                     show("");
                   }}
